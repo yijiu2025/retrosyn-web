@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import {
   ArrowLeft,
@@ -14,7 +14,8 @@ import {
   UserRound,
   Wrench
 } from '@lucide/vue';
-import { GlassCard, GlassTabBar, type GlassTabBarItem } from '@thegw/liquidglass-vue';
+import { GlassCard } from '@thegw/liquidglass-vue';
+import ElasticTabBar from '@/layouts/ElasticTabBar.vue';
 import { useUiStore } from '@/stores/ui';
 
 const route = useRoute();
@@ -32,14 +33,8 @@ const tabs = [
   { name: 'me', label: '我的', icon: UserRound }
 ];
 
-const tabItems: GlassTabBarItem[] = tabs.map(tab => ({ value: tab.name, label: tab.label }));
-
-const tabIcons: Record<string, typeof FolderKanban> = {
-  projects: FolderKanban,
-  notes: NotebookPen,
-  tools: Wrench,
-  me: UserRound
-};
+const tabItems = tabs.map(tab => ({ value: tab.name, label: tab.label, icon: tab.icon }));
+const isRootTab = computed(() => ['projects', 'notes', 'tools', 'me'].includes(String(route.name)));
 
 watch(
   () => route.meta.tab,
@@ -94,6 +89,7 @@ function selectTab(value: string | null): void {
 function applyTheme(next: 'dark' | 'light'): void {
   theme.value = next;
   document.documentElement.dataset.theme = next;
+  document.documentElement.classList.toggle('dark', next === 'dark');
 }
 
 function toggleTheme(): void {
@@ -184,6 +180,7 @@ onMounted(() => {
       <div class="app-shell__main-col">
         <header class="app-shell__top">
           <button
+            v-if="!isRootTab"
             class="shell-icon-btn shell-icon-btn--back"
             type="button"
             aria-label="返回"
@@ -295,24 +292,11 @@ onMounted(() => {
       class="app-shell__mobile-nav"
       aria-label="底部导航"
     >
-      <GlassTabBar
+      <ElasticTabBar
         :model-value="activeTab"
         :items="tabItems"
-        mode="both"
-        :blur="6"
-        :collapse-on-scroll="false"
-        inline
-        label="主导航"
         @update:model-value="selectTab"
-      >
-        <template #icon="{ item, active }">
-          <component
-            :is="tabIcons[item.value]"
-            :size="20"
-            :stroke-width="active ? 2 : 1.5"
-          />
-        </template>
-      </GlassTabBar>
+      />
     </nav>
   </div>
 </template>
@@ -395,7 +379,7 @@ onMounted(() => {
   z-index: 20;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding-top: max(env(safe-area-inset-top, 0px), 24px);
 }
 
@@ -472,6 +456,7 @@ onMounted(() => {
 
 .shell-icon-btn--back {
   margin-top: 4px;
+  margin-right: auto;
 }
 
 .shell-more-backdrop {
