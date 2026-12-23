@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import {
+  ArrowLeft,
   Bell,
   FolderKanban,
   Moon,
@@ -57,6 +58,15 @@ watch(
 function go(name: string): void {
   moreOpen.value = false;
   void router.push({ name });
+}
+
+function goBack(): void {
+  moreOpen.value = false;
+  if (window.history.state?.back) {
+    router.back();
+    return;
+  }
+  void router.push({ name: 'projects' });
 }
 
 function onPlus(): void {
@@ -173,6 +183,17 @@ onMounted(() => {
 
       <div class="app-shell__main-col">
         <header class="app-shell__top">
+          <button
+            class="shell-icon-btn shell-icon-btn--back"
+            type="button"
+            aria-label="返回"
+            @click="goBack"
+          >
+            <ArrowLeft
+              :size="20"
+              :stroke-width="1.8"
+            />
+          </button>
           <div class="app-shell__top-actions">
             <button
               class="shell-icon-btn"
@@ -186,7 +207,7 @@ onMounted(() => {
               />
             </button>
             <button
-              class="shell-icon-btn"
+              class="shell-icon-btn shell-icon-btn--primary"
               type="button"
               aria-label="新建"
               @click="onPlus"
@@ -373,14 +394,15 @@ onMounted(() => {
   top: 0;
   z-index: 20;
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   padding-top: max(env(safe-area-inset-top, 0px), 24px);
 }
 
 .app-shell__top-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 8px;
   padding: 4px 0;
 }
 
@@ -411,19 +433,45 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--rs-border);
   border-radius: 999px;
-  background: transparent;
-  color: inherit;
+  background: var(--rs-surface-solid);
+  color: var(--rs-text);
   cursor: pointer;
-  transition: background-color 140ms ease-out;
+  transition:
+    background-color 140ms ease-out,
+    border-color 140ms ease-out,
+    color 140ms ease-out,
+    transform 140ms ease-out;
 }
 
 .shell-icon-btn:hover {
-  background: var(--rs-surface-2);
+  border-color: var(--rs-primary);
+  color: var(--rs-primary);
+}
+
+.shell-icon-btn:active {
+  transform: scale(0.94);
+}
+
+.shell-icon-btn--primary {
+  border-color: transparent;
+  background: var(--rs-primary);
+  color: #ffffff;
+}
+
+.shell-icon-btn--primary:hover {
+  border-color: transparent;
+  background: var(--rs-primary);
+  color: #ffffff;
+  opacity: 0.9;
+}
+
+.shell-icon-btn--back {
+  margin-top: 4px;
 }
 
 .shell-more-backdrop {
