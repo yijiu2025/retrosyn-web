@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
-import { Plus, Star } from '@lucide/vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { Star } from '@lucide/vue';
 import NewProjectSheet from '@/components/project/NewProjectSheet.vue';
 import StructurePreview from '@/components/mol/StructurePreview.vue';
 import { useRetrosynStore } from '@/stores/retrosyn';
+import { useUiStore } from '@/stores/ui';
 import type { Project } from '@/local/types';
 
+const route = useRoute();
 const router = useRouter();
 const store = useRetrosynStore();
+const ui = useUiStore();
 
 const showCreate = ref(false);
 const filter = ref<'all' | 'active' | 'completed' | 'favorite' | 'archived'>('all');
@@ -74,27 +77,24 @@ async function onCreated(project: Project, createRoute: boolean): Promise<void> 
   openProject(project.id);
 }
 
+watch(
+  () => ui.newProjectTick,
+  () => {
+    showCreate.value = true;
+  }
+);
+
 onMounted(() => {
   void store.init();
+  if (route.query.new === '1') {
+    showCreate.value = true;
+    void router.replace({ name: 'projects' });
+  }
 });
 </script>
 
 <template>
   <section class="page">
-    <header class="row row--between projects-header">
-      <h1 class="page-title">
-        项目
-      </h1>
-      <button
-        class="btn btn--primary btn--sm"
-        type="button"
-        @click="showCreate = true"
-      >
-        <Plus :size="14" />
-        新建项目
-      </button>
-    </header>
-
     <div class="row row--between row--wrap">
       <div class="row row--wrap">
         <button
@@ -129,22 +129,7 @@ onMounted(() => {
       v-if="filtered.length === 0"
       class="empty"
     >
-      <template v-if="filter === 'all'">
-        <div style="margin-bottom: 12px">
-          还没有项目，先从目标产物开始
-        </div>
-        <button
-          class="btn btn--primary"
-          type="button"
-          @click="showCreate = true"
-        >
-          <Plus :size="16" />
-          新建第一个项目
-        </button>
-      </template>
-      <template v-else>
-        没有匹配的项目
-      </template>
+      {{ filter === 'all' ? '还没有项目' : '没有匹配的项目' }}
     </div>
     <div
       v-else

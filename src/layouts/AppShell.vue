@@ -5,19 +5,24 @@ import {
   Bell,
   FolderKanban,
   Moon,
+  MoreHorizontal,
   NotebookPen,
+  Plus,
   Search,
   Sun,
   UserRound,
   Wrench
 } from '@lucide/vue';
 import { GlassCard, GlassTabBar, type GlassTabBarItem } from '@thegw/liquidglass-vue';
+import { useUiStore } from '@/stores/ui';
 
 const route = useRoute();
 const router = useRouter();
+const ui = useUiStore();
 
 const theme = ref<'dark' | 'light'>('dark');
 const activeTab = ref(String(route.meta.tab || 'projects'));
+const moreOpen = ref(false);
 
 const tabs = [
   { name: 'projects', label: '项目', icon: FolderKanban },
@@ -41,6 +46,31 @@ watch(
     if (typeof tab === 'string' && tab) activeTab.value = tab;
   }
 );
+
+watch(
+  () => route.fullPath,
+  () => {
+    moreOpen.value = false;
+  }
+);
+
+function go(name: string): void {
+  moreOpen.value = false;
+  void router.push({ name });
+}
+
+function onPlus(): void {
+  moreOpen.value = false;
+  if (activeTab.value === 'notes') {
+    ui.openNewNote();
+    return;
+  }
+  if (activeTab.value === 'projects') {
+    ui.openNewProject();
+    return;
+  }
+  void router.push({ name: 'projects', query: { new: '1' } });
+}
 
 function selectTab(value: string | null): void {
   if (!value || value === activeTab.value) return;
@@ -143,50 +173,91 @@ onMounted(() => {
 
       <div class="app-shell__main-col">
         <header class="app-shell__top">
-          <GlassCard class="app-shell__top-surface">
-            <div class="app-shell__top-inner">
-              <div class="app-shell__mobile-brand">
-                <span class="app-shell__mark">RS</span>
-                <span>RetroSyn</span>
-              </div>
-              <div class="app-shell__top-actions">
-                <button
-                  class="shell-icon-btn"
-                  type="button"
-                  aria-label="搜索"
-                  @click="router.push({ name: 'search' })"
-                >
-                  <Search
-                    :size="18"
-                    :stroke-width="1.5"
-                  />
-                </button>
-                <button
-                  class="shell-icon-btn"
-                  type="button"
-                  aria-label="消息"
-                  @click="router.push({ name: 'messages' })"
-                >
-                  <Bell
-                    :size="18"
-                    :stroke-width="1.5"
-                  />
-                </button>
-                <button
-                  class="shell-icon-btn app-shell__top-theme"
-                  type="button"
-                  :aria-label="theme === 'dark' ? '切换浅色模式' : '切换深色模式'"
-                  @click="toggleTheme"
-                >
-                  <component
-                    :is="theme === 'dark' ? Sun : Moon"
-                    :size="18"
-                    :stroke-width="1.5"
-                  />
-                </button>
-              </div>
-            </div>
-          </GlassCard>
+          <div class="app-shell__top-actions">
+            <button
+              class="shell-icon-btn"
+              type="button"
+              aria-label="搜索"
+              @click="go('search')"
+            >
+              <Search
+                :size="20"
+                :stroke-width="1.5"
+              />
+            </button>
+            <button
+              class="shell-icon-btn"
+              type="button"
+              aria-label="新建"
+              @click="onPlus"
+            >
+              <Plus
+                :size="20"
+                :stroke-width="1.5"
+              />
+            </button>
+            <button
+              class="shell-icon-btn"
+              type="button"
+              aria-label="更多"
+              :aria-expanded="moreOpen"
+              @click="moreOpen = !moreOpen"
+            >
+              <MoreHorizontal
+                :size="20"
+                :stroke-width="1.5"
+              />
+            </button>
+          </div>
+
+          <div
+            v-if="moreOpen"
+            class="shell-more-backdrop"
+            @click="moreOpen = false"
+          />
+          <div
+            v-if="moreOpen"
+            class="shell-more-menu"
+            role="menu"
+          >
+            <button
+              class="shell-more-item"
+              type="button"
+              role="menuitem"
+              @click="go('messages')"
+            >
+              <Bell
+                :size="16"
+                :stroke-width="1.5"
+              />
+              <span>消息</span>
+            </button>
+            <button
+              class="shell-more-item"
+              type="button"
+              role="menuitem"
+              @click="toggleTheme(); moreOpen = false"
+            >
+              <component
+                :is="theme === 'dark' ? Sun : Moon"
+                :size="16"
+                :stroke-width="1.5"
+              />
+              <span>{{ theme === 'dark' ? '浅色模式' : '深色模式' }}</span>
+            </button>
+            <button
+              class="shell-more-item"
+              type="button"
+              role="menuitem"
+              @click="go('me')"
+            >
+              <UserRound
+                :size="16"
+                :stroke-width="1.5"
+              />
+              <span>我的</span>
+            </button>
+          </div>
         </header>
 
         <main class="app-shell__content">
@@ -282,7 +353,7 @@ onMounted(() => {
   position: relative;
   z-index: 1;
   min-height: 100dvh;
-  padding: 8px 12px calc(76px + env(safe-area-inset-bottom));
+  padding: 0 12px calc(76px + env(safe-area-inset-bottom));
 }
 
 .app-shell__aside {
@@ -299,20 +370,18 @@ onMounted(() => {
 
 .app-shell__top {
   position: sticky;
-  top: 8px;
-  z-index: 5;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: flex-end;
+  padding-top: max(env(safe-area-inset-top, 0px), 24px);
 }
 
-.app-shell__top-surface {
-  border-radius: 16px;
-}
-
-.app-shell__top-inner {
+.app-shell__top-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 2px 4px;
+  gap: 2px;
+  padding: 4px 0;
 }
 
 .app-shell__mobile-brand,
@@ -338,12 +407,6 @@ onMounted(() => {
   letter-spacing: 0.5px;
 }
 
-.app-shell__top-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .shell-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -360,6 +423,48 @@ onMounted(() => {
 }
 
 .shell-icon-btn:hover {
+  background: var(--rs-surface-2);
+}
+
+.shell-more-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+.shell-more-menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 152px;
+  padding: 6px;
+  border: 1px solid var(--rs-border);
+  border-radius: 14px;
+  background: var(--rs-surface-solid);
+  box-shadow: var(--rs-shadow);
+}
+
+.shell-more-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-size: var(--rs-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.shell-more-item:hover {
   background: var(--rs-surface-2);
 }
 
@@ -472,23 +577,11 @@ onMounted(() => {
 
   .app-shell__top {
     top: 24px;
-  }
-
-  .app-shell__top-inner {
-    min-height: 40px;
-  }
-
-  .app-shell__mobile-brand {
-    opacity: 0;
-    pointer-events: none;
+    padding-top: 0;
   }
 
   .app-shell__top-actions {
-    margin-left: auto;
-  }
-
-  .app-shell__top-theme {
-    display: inline-flex;
+    padding: 0;
   }
 
   .app-shell__mobile-nav {

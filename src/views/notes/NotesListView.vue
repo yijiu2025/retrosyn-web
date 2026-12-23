@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { Plus, Search, Trash2 } from '@lucide/vue';
 import { useRetrosynStore } from '@/stores/retrosyn';
+import { useUiStore } from '@/stores/ui';
 
 const store = useRetrosynStore();
+const ui = useUiStore();
 const keyword = ref('');
 const editingId = ref<string | null>(null);
 const showEditor = ref(false);
@@ -58,6 +60,13 @@ async function remove(id: string): Promise<void> {
   await store.deleteNote(id);
   if (editingId.value === id) showEditor.value = false;
 }
+
+watch(
+  () => ui.newNoteTick,
+  () => {
+    startCreate();
+  }
+);
 
 onMounted(() => {
   void store.init();
