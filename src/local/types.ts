@@ -4,6 +4,10 @@ export interface Project {
   targetSmiles: string;
   targetName?: string;
   targetCas?: string;
+  formula?: string;
+  molecularWeight?: number;
+  favorite?: boolean;
+  source?: string;
   status: string;
   createdAt: string;
   updatedAt: string;

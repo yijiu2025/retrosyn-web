@@ -57,6 +57,17 @@ export interface PublicShareData {
   };
 }
 
+export interface StructureParseResult {
+  ok: boolean;
+  error?: string;
+  kind?: string;
+  smiles?: string;
+  canonical_smiles?: string;
+  formula?: string;
+  molecular_weight?: number;
+  n_atoms?: number;
+}
+
 export interface OcrResult {
   ok: boolean;
   text?: string;
@@ -94,6 +105,17 @@ function createShare(payload: {
 
 function getPublicShare(token: string): Promise<PublicShareData> {
   return get<PublicShareData>(`${APP_CONFIG.apiPrefix}/shares/public/${token}`);
+}
+
+function parseStructure(text: string, format?: string): Promise<StructureParseResult> {
+  return post<StructureParseResult>(`${APP_CONFIG.apiPrefix}/chem/parse`, { text, format });
+}
+
+function depictStructure(smiles: string, format = 'svg'): Promise<{ ok: boolean; format?: string; data?: string; error?: string }> {
+  return post<{ ok: boolean; format?: string; data?: string; error?: string }>(`${APP_CONFIG.apiPrefix}/chem/depict`, {
+    smiles,
+    format
+  });
 }
 
 function submitJob(payload: { kind: 'predict' | 'search'; smiles: string; num_results?: number; [key: string]: unknown }): Promise<JobRecord> {
@@ -183,5 +205,7 @@ export {
   cancelJob,
   ocrImage,
   createShare,
-  getPublicShare
+  getPublicShare,
+  parseStructure,
+  depictStructure
 };

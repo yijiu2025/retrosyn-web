@@ -200,6 +200,11 @@ async function adoptCandidate(index: number): Promise<void> {
 
 onMounted(async () => {
   await store.init();
+  if (route.query.ai === '1') {
+    aiOpen.value = true;
+    aiSmiles.value =
+      project.value?.targetSmiles || steps.value[steps.value.length - 1]?.productSmiles || '';
+  }
 });
 
 onUnmounted(stopPolling);

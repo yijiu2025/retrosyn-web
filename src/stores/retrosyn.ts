@@ -24,6 +24,9 @@ interface ProjectPayload {
   targetSmiles: string;
   targetName?: string;
   targetCas?: string;
+  formula?: string;
+  molecularWeight?: number;
+  source?: string;
 }
 
 function nowIso(): string {
@@ -73,6 +76,10 @@ const useRetrosynStore = defineStore('retrosyn', {
         targetSmiles: payload.targetSmiles.trim(),
         targetName: payload.targetName?.trim() || undefined,
         targetCas: payload.targetCas?.trim() || undefined,
+        formula: payload.formula || undefined,
+        molecularWeight: payload.molecularWeight,
+        source: payload.source || 'manual',
+        favorite: false,
         status: 'active',
         createdAt: now,
         updatedAt: now
@@ -116,6 +123,13 @@ const useRetrosynStore = defineStore('retrosyn', {
       await putItem(STORES.routes, route);
       this.routes.push(route);
       await this.updateProject(projectId, {});
+      return route;
+    },
+    async saveRouteMeta(id: string, patch: Partial<RouteRecord>): Promise<RouteRecord | undefined> {
+      const route = this.routes.find(item => item.id === id);
+      if (!route) return undefined;
+      Object.assign(route, patch, { updatedAt: nowIso() });
+      await putItem(STORES.routes, route);
       return route;
     },
     async createStep(
