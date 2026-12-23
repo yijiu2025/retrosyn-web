@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowDown, Plus } from '@lucide/vue';
+import { ArrowDown, LoaderCircle, Plus, Sparkles } from '@lucide/vue';
 import BackHeader from '@/components/BackHeader.vue';
+import { cancelJob, getJob, submitJob, type JobRecord } from '@/api/retrosyn';
 import { useRetrosynStore } from '@/stores/retrosyn';
 
 const route = useRoute();
@@ -21,6 +22,15 @@ const showCreate = ref(false);
 const productName = ref('');
 const productSmiles = ref('');
 const error = ref('');
+
+const aiOpen = ref(false);
+const aiSmiles = ref('');
+const aiJob = ref<JobRecord | null>(null);
+const aiBusy = ref(false);
+const aiError = ref('');
+let pollTimer: ReturnType<typeof setTimeout> | undefined;
+
+const aiCandidates = computed(() => aiJob.value?.resultJson?.reactions || []);
 
 function openStep(stepId: string): void {
   void router.push({
@@ -49,9 +59,95 @@ async function createStep(): Promise<void> {
   }
 }
 
+function stopPolling(): void {
+  if (pollTimer) {
+    clearTimeout(pollTimer);
+    pollTimer = undefined;
+  }
+}
+
+function openAi(): void {
+  aiOpen.value = !aiOpen.value;
+  aiError.value = '';
+  if (aiOpen.value && !aiSmiles.value) {
+    aiSmiles.value =
+      project.value?.targetSmiles || steps.value[steps.value.length - 1]?.productSmiles || '';
+  }
+}
+
+async function pollJob(publicId: string): Promise<void> {
+  stopPolling();
+  try {
+    const job = await getJob(publicId);
+    aiJob.value = job;
+    if (['done', 'failed', 'cancelled', 'stale'].includes(job.status)) {
+      aiBusy.value = false;
+      if (job.status === 'failed') {
+        aiError.value = job.errorText || '预测失败';
+      }
+      return;
+    }
+    pollTimer = setTimeout(() => void pollJob(publicId), 1500);
+  } catch (err) {
+    aiBusy.value = false;
+    aiError.value = err instanceof Error ? err.message : '查询作业失败';
+  }
+}
+
+async function startPredict(): Promise<void> {
+  aiError.value = '';
+  aiJob.value = null;
+  if (!aiSmiles.value.trim()) {
+    aiError.value = '请填写目标产物 SMILES';
+    return;
+  }
+  aiBusy.value = true;
+  try {
+    const job = await submitJob({ kind: 'predict', smiles: aiSmiles.value.trim(), num_results: 5 });
+    aiJob.value = job;
+    if (['done', 'failed', 'cancelled'].includes(job.status)) {
+      aiBusy.value = false;
+      if (job.status === 'failed') aiError.value = job.errorText || '预测失败';
+      return;
+    }
+    pollTimer = setTimeout(() => void pollJob(job.publicId), 1200);
+  } catch (err) {
+    aiBusy.value = false;
+    aiError.value = err instanceof Error ? err.message : '提交预测失败（需登录并连接服务器）';
+  }
+}
+
+async function cancelPredict(): Promise<void> {
+  if (!aiJob.value) return;
+  try {
+    await cancelJob(aiJob.value.publicId);
+  } catch {
+    // 忽略取消失败，停止轮询
+  }
+  stopPolling();
+  aiBusy.value = false;
+  aiJob.value = { ...aiJob.value, status: 'cancelled' };
+}
+
+async function adoptCandidate(index: number): Promise<void> {
+  const candidate = aiCandidates.value[index];
+  if (!candidate) return;
+  const product = candidate.product || aiSmiles.value.trim();
+  const reactants = Array.isArray(candidate.reactants) ? candidate.reactants : [];
+  const step = await store.createStep(routeId.value, {
+    productSmiles: product,
+    productName: '',
+    reactantsJson: reactants.map(smiles => ({ smiles }))
+  });
+  aiOpen.value = false;
+  openStep(step.id);
+}
+
 onMounted(async () => {
   await store.init();
 });
+
+onUnmounted(stopPolling);
 </script>
 
 <template>
@@ -68,16 +164,135 @@ onMounted(async () => {
       路线不存在或已删除
     </div>
     <template v-else>
-      <div class="row row--between">
+      <div class="row row--between row--wrap">
         <span class="caption">{{ steps.length }} 个步骤 · 从目标产物向原料逐步逆推</span>
-        <button
-          class="btn btn--primary btn--sm"
-          type="button"
-          @click="showCreate = !showCreate"
+        <div class="row">
+          <button
+            class="btn btn--sm"
+            type="button"
+            @click="openAi"
+          >
+            <Sparkles :size="14" />
+            AI 单步分析
+          </button>
+          <button
+            class="btn btn--primary btn--sm"
+            type="button"
+            @click="showCreate = !showCreate"
+          >
+            <Plus :size="14" />
+            添加步骤
+          </button>
+        </div>
+      </div>
+
+      <div
+        v-if="aiOpen"
+        class="glass-card stack"
+      >
+        <div class="row row--between">
+          <strong>单步逆合成预测</strong>
+          <button
+            class="btn btn--ghost btn--sm"
+            type="button"
+            @click="aiOpen = false"
+          >
+            关闭
+          </button>
+        </div>
+        <div class="field">
+          <label>目标产物 SMILES</label>
+          <input
+            v-model="aiSmiles"
+            class="input mono"
+            placeholder="CC(=O)Oc1ccccc1C(=O)O"
+          >
+        </div>
+        <div class="row row--wrap">
+          <button
+            class="btn btn--primary"
+            type="button"
+            :disabled="aiBusy"
+            @click="startPredict"
+          >
+            <LoaderCircle
+              v-if="aiBusy"
+              :size="14"
+              class="spin"
+            />
+            <Sparkles
+              v-else
+              :size="14"
+            />
+            {{ aiBusy ? '预测中…' : '开始预测' }}
+          </button>
+          <button
+            v-if="aiBusy"
+            class="btn"
+            type="button"
+            @click="cancelPredict"
+          >
+            取消
+          </button>
+          <span
+            v-if="aiJob"
+            class="caption"
+          >
+            状态：{{ aiJob.status }} · {{ aiJob.progressJson?.phase || '' }}
+          </span>
+        </div>
+        <div
+          v-if="aiError"
+          class="error-text"
         >
-          <Plus :size="14" />
-          添加步骤
-        </button>
+          {{ aiError }}
+        </div>
+        <div
+          v-if="aiJob?.status === 'failed' && aiJob.errorText"
+          class="error-text"
+        >
+          {{ aiJob.errorText }}
+        </div>
+        <div
+          v-if="aiCandidates.length > 0"
+          class="stack"
+          style="gap: 8px"
+        >
+          <div class="caption">
+            候选前体（按概率排序）
+          </div>
+          <div
+            v-for="(item, index) in aiCandidates"
+            :key="index"
+            class="candidate stack"
+          >
+            <div class="row row--between row--wrap">
+              <strong>候选 {{ index + 1 }}</strong>
+              <span class="chip chip--primary">{{ Math.round((item.probability || 0) * 100) }}%</span>
+            </div>
+            <div class="mono">
+              前体：{{ (item.reactants || []).join(' + ') || item.reaction }}
+            </div>
+            <div class="mono muted">
+              产物：{{ item.product || aiSmiles }}
+            </div>
+            <div class="row">
+              <button
+                class="btn btn--primary btn--sm"
+                type="button"
+                @click="adoptCandidate(index)"
+              >
+                采用并创建步骤
+              </button>
+            </div>
+          </div>
+        </div>
+        <div
+          v-else-if="aiJob?.status === 'done'"
+          class="empty"
+        >
+          没有返回候选结果
+        </div>
       </div>
 
       <form
@@ -128,7 +343,7 @@ onMounted(async () => {
         v-if="steps.length === 0"
         class="empty"
       >
-        该路线还没有步骤，点击「添加步骤」开始
+        该路线还没有步骤，点击「添加步骤」或「AI 单步分析」开始
       </div>
       <div
         v-else
@@ -174,3 +389,22 @@ onMounted(async () => {
     </template>
   </section>
 </template>
+
+<style scoped>
+.candidate {
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--rs-radius-sm);
+  background: var(--rs-surface-2);
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+</style>

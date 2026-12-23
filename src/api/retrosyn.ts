@@ -28,6 +28,45 @@ export interface CloudBackupDetail extends CloudBackupItem {
   content: string;
 }
 
+export interface OcrResult {
+  ok: boolean;
+  text?: string;
+  lines?: string[];
+  error?: string;
+}
+
+export interface JobRecord {
+  publicId: string;
+  kind: string;
+  status: string;
+  progressJson?: { phase?: string; percent?: number; elapsed_s?: number } | null;
+  resultJson?: {
+    model?: string;
+    reactions?: Array<{
+      reaction?: string;
+      reactants?: string[];
+      product?: string;
+      probability?: number;
+    }>;
+    routes?: Array<Record<string, unknown>>;
+  } | null;
+  errorCode?: string;
+  errorText?: string;
+  createdAt?: string;
+}
+
+function submitJob(payload: { kind: 'predict' | 'search'; smiles: string; num_results?: number; [key: string]: unknown }): Promise<JobRecord> {
+  return post<JobRecord>(`${APP_CONFIG.apiPrefix}/jobs`, payload);
+}
+
+function getJob(publicId: string): Promise<JobRecord> {
+  return get<JobRecord>(`${APP_CONFIG.apiPrefix}/jobs/${publicId}`);
+}
+
+function cancelJob(publicId: string): Promise<JobRecord> {
+  return post<JobRecord>(`${APP_CONFIG.apiPrefix}/jobs/${publicId}/cancel`, {});
+}
+
 function analyzeStepContext(payload: {
   module: string;
   context: Record<string, unknown>;
@@ -70,6 +109,26 @@ function deleteCloudBackup(publicId: string): Promise<{ deleted: boolean }> {
   return del<{ deleted: boolean }>(`${APP_CONFIG.apiPrefix}/backups/${publicId}`);
 }
 
+async function ocrImage(file: File): Promise<OcrResult> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`${APP_CONFIG.apiPrefix}/chem/ocr`, {
+    method: 'POST',
+    credentials: 'include',
+    body: form
+  });
+  let payload: { code?: number; message?: string; data?: OcrResult } | null;
+  try {
+    payload = (await res.json()) as { code?: number; message?: string; data?: OcrResult };
+  } catch {
+    payload = null;
+  }
+  if (!res.ok || payload?.code !== 200 || !payload?.data) {
+    throw new Error(payload?.message || `HTTP ${res.status}`);
+  }
+  return payload.data;
+}
+
 export {
   analyzeStepContext,
   followupContext,
@@ -77,5 +136,9 @@ export {
   listCloudBackups,
   createCloudBackup,
   getCloudBackup,
-  deleteCloudBackup
+  deleteCloudBackup,
+  submitJob,
+  getJob,
+  cancelJob,
+  ocrImage
 };

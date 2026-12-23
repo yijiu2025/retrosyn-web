@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { ShieldAlert } from '@lucide/vue';
+import { Camera, ShieldAlert } from '@lucide/vue';
 import StoichTable from '@/components/StoichTable.vue';
-import { checkRestricted, type RestrictedCheckResult } from '@/api/retrosyn';
+import { checkRestricted, ocrImage, type RestrictedCheckResult } from '@/api/retrosyn';
 import type { StoichRow } from '@/local/types';
 
 const rows = ref<StoichRow[]>([
@@ -16,6 +16,38 @@ const cas = ref('');
 const checking = ref(false);
 const checkError = ref('');
 const checkResult = ref<RestrictedCheckResult | null>(null);
+
+const ocrInput = ref<HTMLInputElement | null>(null);
+const ocrBusy = ref(false);
+const ocrError = ref('');
+const ocrText = ref('');
+
+function copyOcr(): void {
+  void navigator.clipboard?.writeText(ocrText.value);
+}
+
+function pickOcrFile(): void {
+  ocrInput.value?.click();
+}
+
+async function onOcrFile(event: Event): Promise<void> {
+  ocrError.value = '';
+  ocrText.value = '';
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (!file) return;
+  ocrBusy.value = true;
+  try {
+    const result = await ocrImage(file);
+    if (!result.ok) throw new Error(result.error || 'OCR 识别失败');
+    ocrText.value = result.text || '';
+    if (!ocrText.value) ocrError.value = '未识别到文字';
+  } catch (err) {
+    ocrError.value = err instanceof Error ? err.message : '识别失败（需登录并连接服务器）';
+  } finally {
+    ocrBusy.value = false;
+    if (ocrInput.value) ocrInput.value.value = '';
+  }
+}
 
 async function runCheck(): Promise<void> {
   checkError.value = '';
@@ -49,6 +81,66 @@ async function runCheck(): Promise<void> {
         本地投料计算与管制物质检查
       </div>
     </header>
+
+
+    <article class="glass-card stack">
+      <div class="row">
+        <Camera :size="18" />
+        <h2
+          class="tool-title"
+          style="margin: 0"
+        >
+          拍照 OCR 识别
+        </h2>
+      </div>
+      <p
+        class="caption"
+        style="margin: 0"
+      >
+        拍摄试剂瓶标签并识别文字，再复制到名称/CAS 搜索或项目目标。
+      </p>
+      <div class="row row--wrap">
+        <button
+          class="btn btn--primary"
+          type="button"
+          :disabled="ocrBusy"
+          @click="pickOcrFile"
+        >
+          {{ ocrBusy ? '识别中…' : '选择/拍摄图片' }}
+        </button>
+        <input
+          ref="ocrInput"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+          @change="onOcrFile"
+        >
+      </div>
+      <div
+        v-if="ocrError"
+        class="error-text"
+      >
+        {{ ocrError }}
+      </div>
+      <div
+        v-if="ocrText"
+        class="glass-card stack"
+        style="gap: 6px"
+      >
+        <div class="row row--between">
+          <strong>识别结果</strong>
+          <button
+            class="btn btn--sm"
+            type="button"
+            @click="copyOcr"
+          >
+            复制
+          </button>
+        </div>
+        <pre class="pre">{{ ocrText }}</pre>
+      </div>
+    </article>
 
     <article class="glass-card stack">
       <h2 class="tool-title">
@@ -156,5 +248,12 @@ async function runCheck(): Promise<void> {
 .tool-title {
   margin: 0;
   font-size: var(--rs-font-title);
+}
+
+.pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: var(--rs-font-body);
 }
 </style>
