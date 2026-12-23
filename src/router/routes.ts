@@ -64,12 +64,6 @@ const routes: RouteRecordRaw[] = [
     ]
   },
   {
-    path: '/design/frame',
-    name: 'designFrame',
-    component: () => import('@/design/frame/FramePreview.vue'),
-    meta: { title: '框架设计预览' }
-  },
-  {
     path: '/share/:token',
     name: 'shareView',
     component: () => import('@/views/share/ShareView.vue'),

@@ -339,11 +339,11 @@ onMounted(() => {
 
 .app-shell__mobile-nav {
   position: fixed;
-  right: 12px;
+  right: 0;
   bottom: calc(10px + env(safe-area-inset-bottom));
-  left: 12px;
+  left: 0;
   z-index: 10;
-  max-width: 520px;
+  width: min(360px, calc(100vw - 32px));
   margin: 0 auto;
   border-radius: 24px;
 }
