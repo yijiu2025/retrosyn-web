@@ -1,0 +1,57 @@
+:root {
+  --rs-bg: #f6f7f9;
+  --rs-surface: #ffffff;
+  --rs-surface-2: #eef0f4;
+  --rs-text: #1d2129;
+  --rs-muted: #6b7280;
+  --rs-border: #e5e7eb;
+  --rs-primary: #2563eb;
+  --rs-radius: 10px;
+  --rs-space-1: 8px;
+  --rs-space-2: 16px;
+  --rs-space-3: 24px;
+  --rs-font-caption: 12px;
+  --rs-font-body: 14px;
+  --rs-font-title: 16px;
+  --rs-font-heading: 20px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --rs-bg: #101114;
+    --rs-surface: #17191e;
+    --rs-surface-2: #22252c;
+    --rs-text: #f2f4f7;
+    --rs-muted: #9aa1ad;
+    --rs-border: #2a2e37;
+    --rs-primary: #6b9cff;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: var(--rs-font-body);
+  line-height: 1.5;
+  background: var(--rs-bg);
+  color: var(--rs-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
