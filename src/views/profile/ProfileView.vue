@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { Cloud, Download, RefreshCw, Trash2, Upload } from '@lucide/vue';
+import LoginCard from '@/components/LoginCard.vue';
 import { useRetrosynStore } from '@/stores/retrosyn';
 import {
   createCloudBackup,
@@ -150,6 +151,8 @@ onMounted(async () => {
         本地优先 · 云端仅做备份
       </div>
     </header>
+
+    <LoginCard />
 
     <article class="glass-card stack">
       <h2 class="profile-title">
