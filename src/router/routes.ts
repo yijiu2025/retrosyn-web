@@ -64,6 +64,12 @@ const routes: RouteRecordRaw[] = [
     ]
   },
   {
+    path: '/share/:token',
+    name: 'shareView',
+    component: () => import('@/views/share/ShareView.vue'),
+    meta: { title: '路线分享' }
+  },
+  {
     path: '/:pathMatch(.*)*',
     redirect: '/projects'
   }

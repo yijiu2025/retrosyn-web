@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowDown, LoaderCircle, Plus, Sparkles } from '@lucide/vue';
+import { ArrowDown, Copy, LoaderCircle, Plus, Share2, Sparkles } from '@lucide/vue';
 import BackHeader from '@/components/BackHeader.vue';
-import { cancelJob, getJob, submitJob, type JobRecord } from '@/api/retrosyn';
+import { cancelJob, createShare, getJob, submitJob, type JobRecord } from '@/api/retrosyn';
 import { useRetrosynStore } from '@/stores/retrosyn';
 
 const route = useRoute();
@@ -29,6 +29,61 @@ const aiJob = ref<JobRecord | null>(null);
 const aiBusy = ref(false);
 const aiError = ref('');
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
+
+const shareBusy = ref(false);
+const shareError = ref('');
+const shareLink = ref('');
+const shareExpiresAt = ref('');
+
+function buildSnapshot(): Record<string, unknown> {
+  return {
+    formatVersion: '1',
+    sharedAt: new Date().toISOString(),
+    project: project.value
+      ? {
+          name: project.value.name,
+          targetName: project.value.targetName,
+          targetSmiles: project.value.targetSmiles,
+          targetCas: project.value.targetCas
+        }
+      : null,
+    route: currentRoute.value
+      ? { name: currentRoute.value.name, description: currentRoute.value.description }
+      : null,
+    steps: steps.value.map(step => ({
+      stepIndex: step.stepIndex,
+      productName: step.productName,
+      productSmiles: step.productSmiles,
+      reactantsJson: step.reactantsJson,
+      conditionsJson: step.conditionsJson,
+      experiments: store.experiments
+        .filter(exp => exp.stepId === step.id)
+        .map(exp => ({ title: exp.title, observations: exp.observations })),
+      analyses: store.analyses
+        .filter(ana => ana.scope === 'step' && ana.targetId === step.id)
+        .map(ana => ({ module: ana.module, title: ana.title, text: ana.text }))
+    }))
+  };
+}
+
+async function shareRoute(): Promise<void> {
+  shareError.value = '';
+  shareLink.value = '';
+  shareBusy.value = true;
+  try {
+    const res = await createShare({ ownerType: 'route', expiresInDays: 7, content: buildSnapshot() });
+    shareLink.value = `${location.origin}${import.meta.env.BASE_URL}share/${res.token}`;
+    shareExpiresAt.value = res.expiresAt || '';
+  } catch (err) {
+    shareError.value = err instanceof Error ? err.message : '创建分享失败（需登录并连接服务器）';
+  } finally {
+    shareBusy.value = false;
+  }
+}
+
+function copyShareLink(): void {
+  void navigator.clipboard?.writeText(shareLink.value);
+}
 
 const aiCandidates = computed(() => aiJob.value?.resultJson?.reactions || []);
 
@@ -170,6 +225,15 @@ onUnmounted(stopPolling);
           <button
             class="btn btn--sm"
             type="button"
+            :disabled="shareBusy"
+            @click="shareRoute"
+          >
+            <Share2 :size="14" />
+            {{ shareBusy ? '生成中…' : '分享路线' }}
+          </button>
+          <button
+            class="btn btn--sm"
+            type="button"
             @click="openAi"
           >
             <Sparkles :size="14" />
@@ -184,6 +248,49 @@ onUnmounted(stopPolling);
             添加步骤
           </button>
         </div>
+      </div>
+
+      <div
+        v-if="shareError || shareLink"
+        class="glass-card stack"
+      >
+        <div class="row row--between">
+          <strong>路线分享（7 天有效）</strong>
+          <button
+            v-if="shareLink"
+            class="btn btn--ghost btn--sm"
+            type="button"
+            @click="shareLink = ''"
+          >
+            关闭
+          </button>
+        </div>
+        <div
+          v-if="shareError"
+          class="error-text"
+        >
+          {{ shareError }}
+        </div>
+        <template v-if="shareLink">
+          <div class="row">
+            <input
+              class="input mono"
+              readonly
+              :value="shareLink"
+            >
+            <button
+              class="btn btn--primary btn--sm"
+              type="button"
+              @click="copyShareLink"
+            >
+              <Copy :size="14" />
+              复制
+            </button>
+          </div>
+          <div class="caption">
+            只读快照包含当前路线步骤、条件与 AI 分析；到期或撤销后失效。
+          </div>
+        </template>
       </div>
 
       <div

@@ -28,6 +28,35 @@ export interface CloudBackupDetail extends CloudBackupItem {
   content: string;
 }
 
+export interface ShareCreated {
+  publicId: string;
+  token: string;
+  url: string;
+  expiresAt?: string | null;
+}
+
+export interface PublicShareData {
+  publicId: string;
+  ownerType: string;
+  expiresAt?: string | null;
+  viewCount: number;
+  content: {
+    formatVersion?: string;
+    sharedAt?: string;
+    project?: { name?: string; targetName?: string; targetSmiles?: string; targetCas?: string } | null;
+    route?: { name?: string; description?: string } | null;
+    steps?: Array<{
+      stepIndex?: number;
+      productName?: string;
+      productSmiles?: string;
+      conditionsJson?: Record<string, unknown> | null;
+      reactantsJson?: Array<Record<string, unknown>>;
+      experiments?: Array<{ title?: string; observations?: string }>;
+      analyses?: Array<{ module?: string; title?: string; text?: string }>;
+    }>;
+  };
+}
+
 export interface OcrResult {
   ok: boolean;
   text?: string;
@@ -53,6 +82,18 @@ export interface JobRecord {
   errorCode?: string;
   errorText?: string;
   createdAt?: string;
+}
+
+function createShare(payload: {
+  ownerType?: string;
+  expiresInDays?: number;
+  content: Record<string, unknown>;
+}): Promise<ShareCreated> {
+  return post<ShareCreated>(`${APP_CONFIG.apiPrefix}/shares`, payload);
+}
+
+function getPublicShare(token: string): Promise<PublicShareData> {
+  return get<PublicShareData>(`${APP_CONFIG.apiPrefix}/shares/public/${token}`);
 }
 
 function submitJob(payload: { kind: 'predict' | 'search'; smiles: string; num_results?: number; [key: string]: unknown }): Promise<JobRecord> {
@@ -140,5 +181,7 @@ export {
   submitJob,
   getJob,
   cancelJob,
-  ocrImage
+  ocrImage,
+  createShare,
+  getPublicShare
 };
