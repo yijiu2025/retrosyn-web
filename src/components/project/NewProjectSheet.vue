@@ -44,6 +44,7 @@ const submitError = ref('');
 
 const editorRef = ref<InstanceType<typeof StructureEditor> | null>(null);
 const drawError = ref('');
+const drawMounted = ref(false);
 
 const cameraInput = ref<HTMLInputElement | null>(null);
 const photoPreview = ref('');
@@ -75,6 +76,7 @@ function resetForm(): void {
   parseError.value = '';
   submitError.value = '';
   drawError.value = '';
+  drawMounted.value = false;
   photoPreview.value = '';
   ocrError.value = '';
   ocrText.value = '';
@@ -91,6 +93,10 @@ watch(
     if (!open) resetForm();
   }
 );
+
+watch(mode, value => {
+  if (value === 'draw') drawMounted.value = true;
+});
 
 function isClientError(err: unknown): boolean {
   return err instanceof ApiError && err.code >= 400 && err.code < 500;
@@ -132,13 +138,21 @@ async function parseAndPreview(rawInput?: string): Promise<boolean> {
 async function confirmDraw(): Promise<void> {
   drawError.value = '';
   const editor = editorRef.value;
-  const smiles = editor?.getSmiles().trim() || '';
-  if (!smiles) {
-    drawError.value = '画布为空，请先点击画布添加原子并成键';
+  if (!editor) {
+    drawError.value = '画板尚未加载完成';
     return;
   }
-  targetSmiles.value = smiles;
-  await parseAndPreview(smiles);
+  try {
+    const smiles = (await editor.getSmiles()).trim();
+    if (!smiles) {
+      drawError.value = '画布为空，请先绘制结构后再确认';
+      return;
+    }
+    targetSmiles.value = smiles;
+    await parseAndPreview(smiles);
+  } catch (err) {
+    drawError.value = err instanceof Error ? err.message : '读取结构失败';
+  }
 }
 
 function triggerCamera(): void {
@@ -326,6 +340,7 @@ async function createProject(): Promise<void> {
         </div>
 
         <div
+          v-if="drawMounted"
           v-show="mode === 'draw'"
           class="stack"
         >

@@ -13,6 +13,18 @@
   </head>
   <body>
     <div id="app"></div>
+    <script>
+      window.global = window.global || window;
+      window.process = window.process || {
+        env: {},
+        nextTick: function (fn) {
+          var args = Array.prototype.slice.call(arguments, 1);
+          setTimeout(function () {
+            fn.apply(null, args);
+          }, 0);
+        }
+      };
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -1,9 +1,22 @@
 <script setup lang="ts">
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
-import { Bell, FolderKanban, NotebookPen, Search, UserRound, Wrench } from '@lucide/vue';
+import { computed, onMounted, ref } from 'vue';
+import { RouterView, useRoute, useRouter } from 'vue-router';
+import {
+  Bell,
+  FolderKanban,
+  Moon,
+  NotebookPen,
+  Search,
+  Sun,
+  UserRound,
+  Wrench
+} from '@lucide/vue';
+import { GlassButton, GlassCard, GlassTabBar, type GlassTabBarItem } from '@thegw/liquidglass-vue';
 
 const route = useRoute();
 const router = useRouter();
+
+const theme = ref<'dark' | 'light'>('dark');
 
 const tabs = [
   { name: 'projects', label: '项目', icon: FolderKanban },
@@ -12,196 +25,444 @@ const tabs = [
   { name: 'me', label: '我的', icon: UserRound }
 ];
 
-function go(name: string): void {
-  void router.push({ name });
+const tabItems: GlassTabBarItem[] = tabs.map(tab => ({ value: tab.name, label: tab.label }));
+
+const tabIcons: Record<string, typeof FolderKanban> = {
+  projects: FolderKanban,
+  notes: NotebookPen,
+  tools: Wrench,
+  me: UserRound
+};
+
+const activeTab = computed({
+  get: () => String(route.meta.tab || 'projects'),
+  set: (value: string | null) => {
+    if (!value) return;
+    const target = tabs.find(tab => tab.name === value);
+    if (target) void router.push({ name: target.name });
+  }
+});
+
+function applyTheme(next: 'dark' | 'light'): void {
+  theme.value = next;
+  document.documentElement.dataset.theme = next;
 }
+
+function toggleTheme(): void {
+  const next = theme.value === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  try {
+    localStorage.setItem('retrosyn-theme', next);
+  } catch {
+    // 隐私模式禁用 localStorage 时忽略
+  }
+}
+
+onMounted(() => {
+  let saved: string | null;
+  try {
+    saved = localStorage.getItem('retrosyn-theme');
+  } catch {
+    saved = null;
+  }
+  const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true;
+  applyTheme(saved === 'light' || saved === 'dark' ? saved : prefersDark ? 'dark' : 'light');
+});
 </script>
 
 <template>
-  <div class="app-shell">
-    <header class="app-shell__top">
-      <div class="app-shell__brand">
-        <span class="app-shell__logo">RS</span>
-        <span class="app-shell__name">RetroSyn</span>
-      </div>
-      <div class="row">
-        <RouterLink
-          class="btn btn--ghost btn--sm"
-          :to="{ name: 'search' }"
-          aria-label="搜索"
-        >
-          <Search
-            :size="18"
-            :stroke-width="1.5"
-          />
-          <span class="app-shell__hide-sm">搜索</span>
-        </RouterLink>
-        <RouterLink
-          class="btn btn--ghost btn--sm"
-          :to="{ name: 'messages' }"
-          aria-label="消息"
-        >
-          <Bell
-            :size="18"
-            :stroke-width="1.5"
-          />
-          <span class="app-shell__hide-sm">消息</span>
-        </RouterLink>
-      </div>
-    </header>
-    <main class="app-shell__content">
-      <RouterView />
-    </main>
-    <nav
-      class="app-shell__tabs"
-      aria-label="主导航"
+  <div
+    class="app-shell"
+    :class="`is-${theme}`"
+  >
+    <div
+      class="app-shell__ambient"
+      aria-hidden="true"
     >
-      <button
-        v-for="tab in tabs"
-        :key="tab.name"
-        class="app-shell__tab"
-        :class="{ 'is-active': route.meta.tab === tab.name }"
-        type="button"
-        @click="go(tab.name)"
+      <span class="ambient-blob ambient-blob--a" />
+      <span class="ambient-blob ambient-blob--b" />
+      <span class="ambient-blob ambient-blob--c" />
+    </div>
+
+    <div class="app-shell__frame">
+      <aside class="app-shell__aside">
+        <GlassCard class="app-shell__sidebar">
+          <div class="app-shell__sidebar-inner">
+            <div class="app-shell__brand">
+              <span class="app-shell__mark">RS</span>
+              <span>RetroSyn</span>
+            </div>
+
+            <nav
+              class="app-shell__nav"
+              aria-label="主导航"
+            >
+              <button
+                v-for="tab in tabs"
+                :key="tab.name"
+                class="app-shell__nav-item"
+                :class="{ 'is-active': activeTab === tab.name }"
+                type="button"
+                @click="activeTab = tab.name"
+              >
+                <component
+                  :is="tab.icon"
+                  :size="20"
+                  :stroke-width="1.5"
+                />
+                <span>{{ tab.label }}</span>
+              </button>
+            </nav>
+
+            <div class="app-shell__sidebar-spacer" />
+
+            <button
+              class="app-shell__theme-row"
+              type="button"
+              :aria-label="theme === 'dark' ? '切换浅色模式' : '切换深色模式'"
+              @click="toggleTheme"
+            >
+              <component
+                :is="theme === 'dark' ? Sun : Moon"
+                :size="18"
+                :stroke-width="1.5"
+              />
+              <span>{{ theme === 'dark' ? '浅色模式' : '深色模式' }}</span>
+            </button>
+          </div>
+        </GlassCard>
+      </aside>
+
+      <div class="app-shell__main-col">
+        <header class="app-shell__top">
+          <GlassCard class="app-shell__top-surface">
+            <div class="app-shell__top-inner">
+              <div class="app-shell__mobile-brand">
+                <span class="app-shell__mark">RS</span>
+                <span>RetroSyn</span>
+              </div>
+              <div class="app-shell__top-actions">
+                <GlassButton
+                  size="sm"
+                  aria-label="搜索"
+                  @click="router.push({ name: 'search' })"
+                >
+                  <template #icon>
+                    <Search
+                      :size="18"
+                      :stroke-width="1.5"
+                    />
+                  </template>
+                </GlassButton>
+                <GlassButton
+                  size="sm"
+                  aria-label="消息"
+                  @click="router.push({ name: 'messages' })"
+                >
+                  <template #icon>
+                    <Bell
+                      :size="18"
+                      :stroke-width="1.5"
+                    />
+                  </template>
+                </GlassButton>
+                <GlassButton
+                  class="app-shell__top-theme"
+                  size="sm"
+                  :aria-label="theme === 'dark' ? '切换浅色模式' : '切换深色模式'"
+                  @click="toggleTheme"
+                >
+                  <template #icon>
+                    <component
+                      :is="theme === 'dark' ? Sun : Moon"
+                      :size="18"
+                      :stroke-width="1.5"
+                    />
+                  </template>
+                </GlassButton>
+              </div>
+            </div>
+          </GlassCard>
+        </header>
+
+        <main class="app-shell__content">
+          <RouterView />
+        </main>
+      </div>
+    </div>
+
+    <nav
+      class="app-shell__mobile-nav"
+      aria-label="底部导航"
+    >
+      <GlassTabBar
+        v-model="activeTab"
+        :items="tabItems"
+        mode="both"
+        inline
+        label="主导航"
       >
-        <component
-          :is="tab.icon"
-          :size="20"
-          :stroke-width="1.5"
-        />
-        <span>{{ tab.label }}</span>
-      </button>
+        <template #icon="{ item, active }">
+          <component
+            :is="tabIcons[item.value]"
+            :size="20"
+            :stroke-width="active ? 2 : 1.5"
+          />
+        </template>
+      </GlassTabBar>
     </nav>
   </div>
 </template>
 
 <style scoped>
 .app-shell {
+  position: relative;
+  min-height: 100dvh;
+  background: var(--rs-bg);
+  color: var(--rs-text);
+  overflow-x: hidden;
+}
+
+.app-shell__ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ambient-blob {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(90px);
+  opacity: 0.5;
+}
+
+.ambient-blob--a {
+  top: -180px;
+  left: 6%;
+  width: 440px;
+  height: 440px;
+  background: #4f8bff;
+}
+
+.ambient-blob--b {
+  top: 18%;
+  right: 0;
+  width: 380px;
+  height: 380px;
+  background: #a66bff;
+}
+
+.ambient-blob--c {
+  bottom: -160px;
+  left: 36%;
+  width: 360px;
+  height: 360px;
+  background: #22d3ee;
+  opacity: 0.32;
+}
+
+.app-shell.is-light .ambient-blob {
+  opacity: 0.22;
+}
+
+.app-shell__frame {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  padding: 12px 12px calc(84px + env(safe-area-inset-bottom));
+}
+
+.app-shell__aside {
+  display: none;
+}
+
+.app-shell__main-col {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
-  padding-bottom: calc(64px + env(safe-area-inset-bottom));
-  background: radial-gradient(circle at top left, rgba(37, 99, 235, 0.08), transparent 45%)
-    var(--rs-bg);
-  color: var(--rs-text);
+  gap: 12px;
+  max-width: 1120px;
+  margin: 0 auto;
 }
 
 .app-shell__top {
   position: sticky;
-  top: 0;
-  z-index: 10;
+  top: 12px;
+  z-index: 5;
+}
+
+.app-shell__top-surface {
+  border-radius: 18px;
+}
+
+.app-shell__top-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--rs-border);
-  background: var(--rs-surface);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  padding: 4px;
 }
 
+.app-shell__mobile-brand,
 .app-shell__brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  font-size: var(--rs-font-title);
   font-weight: 600;
 }
 
-.app-shell__logo {
+.app-shell__mark {
   display: inline-flex;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   align-items: center;
   justify-content: center;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--rs-primary);
   color: #fff;
-  font-size: 12px;
+  font-size: var(--rs-font-caption);
+  font-weight: 600;
   letter-spacing: 0.5px;
 }
 
-.app-shell__content {
-  flex: 1;
-  padding: 16px;
-}
-
-.app-shell__tabs {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 10;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+.app-shell__top-actions {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--rs-border);
-  background: var(--rs-surface);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
 }
 
-.app-shell__tab {
+.app-shell__content {
+  min-width: 0;
+}
+
+.app-shell__mobile-nav {
+  position: fixed;
+  right: 12px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  left: 12px;
+  z-index: 10;
+  max-width: 520px;
+  margin: 0 auto;
+  border-radius: 24px;
+}
+
+.app-shell__sidebar {
+  border-radius: 20px;
+}
+
+.app-shell__sidebar-inner {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  gap: 24px;
+  min-height: calc(100dvh - 48px);
+  padding: 16px 12px;
+}
+
+.app-shell__nav {
+  display: flex;
+  flex-direction: column;
   gap: 4px;
+}
+
+.app-shell__nav-item,
+.app-shell__theme-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
   min-height: 44px;
-  border: 0;
-  border-radius: 10px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
   background: transparent;
-  color: var(--rs-muted);
-  font-size: 12px;
+  color: inherit;
+  font-size: var(--rs-font-body);
+  text-align: left;
+  opacity: 0.72;
   cursor: pointer;
+  transition:
+    background-color 160ms ease-out,
+    opacity 160ms ease-out,
+    border-color 160ms ease-out;
 }
 
-.app-shell__tab.is-active {
-  color: var(--rs-primary);
-  background: var(--rs-primary-soft);
+.app-shell__nav-item:hover,
+.app-shell__theme-row:hover {
+  background: var(--rs-surface-2);
+  opacity: 0.96;
 }
 
-@media (max-width: 420px) {
-  .app-shell__hide-sm {
-    display: none;
-  }
+.app-shell__nav-item.is-active {
+  border-color: var(--rs-border);
+  background: var(--rs-surface-2);
+  opacity: 1;
 }
 
-@media (min-width: 768px) {
-  .app-shell {
+.app-shell__sidebar-spacer {
+  flex: 1;
+}
+
+.app-shell__theme-row {
+  opacity: 0.6;
+  font-size: var(--rs-font-caption);
+}
+
+.app-shell__mobile-brand {
+  padding-left: 4px;
+}
+
+.app-shell__top-theme {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .app-shell__frame {
     display: grid;
-    grid-template-columns: 200px 1fr;
-    grid-template-rows: auto 1fr;
-    padding-bottom: 0;
+    grid-template-columns: 224px minmax(0, 1fr);
+    gap: 20px;
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+
+  .app-shell__aside {
+    display: block;
+    position: sticky;
+    top: 24px;
+    align-self: start;
+    height: calc(100dvh - 48px);
+  }
+
+  .app-shell__sidebar,
+  .app-shell__sidebar-inner {
+    height: 100%;
   }
 
   .app-shell__top {
-    grid-column: 1 / -1;
-    grid-row: 1;
+    top: 24px;
   }
 
-  .app-shell__tabs {
-    position: static;
-    grid-column: 1;
-    grid-row: 2;
-    display: flex;
-    flex-direction: column;
-    padding: 20px 12px;
-    border-top: 0;
-    border-right: 1px solid var(--rs-border);
+  .app-shell__top-inner {
+    min-height: 40px;
   }
 
-  .app-shell__tab {
-    flex-direction: row;
-    justify-content: flex-start;
-    padding: 0 12px;
-    font-size: 14px;
+  .app-shell__mobile-brand {
+    opacity: 0;
+    pointer-events: none;
   }
 
-  .app-shell__content {
-    grid-column: 2;
-    grid-row: 2;
-    padding: 24px 32px;
+  .app-shell__top-actions {
+    margin-left: auto;
+  }
+
+  .app-shell__top-theme {
+    display: inline-flex;
+  }
+
+  .app-shell__mobile-nav {
+    display: none;
   }
 }
 </style>
