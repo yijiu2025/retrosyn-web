@@ -271,7 +271,7 @@ onMounted(() => {
   position: relative;
   z-index: 1;
   min-height: 100dvh;
-  padding: 12px 12px calc(84px + env(safe-area-inset-bottom));
+  padding: 8px 12px calc(76px + env(safe-area-inset-bottom));
 }
 
 .app-shell__aside {
@@ -288,35 +288,35 @@ onMounted(() => {
 
 .app-shell__top {
   position: sticky;
-  top: 12px;
+  top: 8px;
   z-index: 5;
 }
 
 .app-shell__top-surface {
-  border-radius: 18px;
+  border-radius: 16px;
 }
 
 .app-shell__top-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 4px;
+  gap: 8px;
+  padding: 2px 4px;
 }
 
 .app-shell__mobile-brand,
 .app-shell__brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: var(--rs-font-title);
+  gap: 8px;
+  font-size: var(--rs-font-body);
   font-weight: 600;
 }
 
 .app-shell__mark {
   display: inline-flex;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   align-items: center;
   justify-content: center;
   border-radius: 10px;

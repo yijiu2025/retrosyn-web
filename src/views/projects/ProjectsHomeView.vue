@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { Plus, Search, Star } from '@lucide/vue';
+import { Plus, Star } from '@lucide/vue';
 import NewProjectSheet from '@/components/project/NewProjectSheet.vue';
 import StructurePreview from '@/components/mol/StructurePreview.vue';
 import { useRetrosynStore } from '@/stores/retrosyn';
@@ -10,7 +10,6 @@ import type { Project } from '@/local/types';
 const router = useRouter();
 const store = useRetrosynStore();
 
-const keyword = ref('');
 const showCreate = ref(false);
 const filter = ref<'all' | 'active' | 'completed' | 'favorite' | 'archived'>('all');
 const sortBy = ref<'updated' | 'name' | 'routes'>('updated');
@@ -36,21 +35,13 @@ function experimentCount(projectId: string): number {
 }
 
 const filtered = computed(() => {
-  const q = keyword.value.trim().toLowerCase();
-  let list = store.projects.filter(item => {
+  const list = store.projects.filter(item => {
     if (filter.value === 'active') return item.status === 'active';
     if (filter.value === 'completed') return item.status === 'completed';
     if (filter.value === 'favorite') return Boolean(item.favorite);
     if (filter.value === 'archived') return item.status === 'archived';
     return item.status !== 'archived';
   });
-  if (q) {
-    list = list.filter(item =>
-      [item.name, item.targetName, item.targetSmiles, item.targetCas, item.formula]
-        .filter(Boolean)
-        .some(value => String(value).toLowerCase().includes(q))
-    );
-  }
   const sorted = [...list];
   if (sortBy.value === 'name') {
     sorted.sort((a, b) => (a.targetName || a.name).localeCompare(b.targetName || b.name, 'zh-CN'));
@@ -90,40 +81,19 @@ onMounted(() => {
 
 <template>
   <section class="page">
-    <header class="row row--between">
-      <div>
-        <h1 class="page-title">
-          项目
-        </h1>
-        <div class="caption">
-          一个项目 = 一个目标产物 · 数据保存在本机
-        </div>
-      </div>
+    <header class="row row--between projects-header">
+      <h1 class="page-title">
+        项目
+      </h1>
       <button
-        class="btn btn--primary"
+        class="btn btn--primary btn--sm"
         type="button"
         @click="showCreate = true"
       >
-        <Plus :size="16" />
+        <Plus :size="14" />
         新建项目
       </button>
     </header>
-
-    <div
-      class="row glass-card"
-      style="padding: 8px"
-    >
-      <Search
-        :size="18"
-        class="muted"
-      />
-      <input
-        v-model="keyword"
-        class="input"
-        style="border: 0; box-shadow: none; min-height: 32px"
-        placeholder="搜索目标名称 / SMILES / CAS / 分子式"
-      >
-    </div>
 
     <div class="row row--between row--wrap">
       <div class="row row--wrap">
@@ -159,7 +129,7 @@ onMounted(() => {
       v-if="filtered.length === 0"
       class="empty"
     >
-      <template v-if="filter === 'all' && !keyword">
+      <template v-if="filter === 'all'">
         <div style="margin-bottom: 12px">
           还没有项目，先从目标产物开始
         </div>
@@ -241,9 +211,14 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.projects-header {
+  padding: 8px 4px 0;
+}
+
 .page-title {
   margin: 0;
   font-size: var(--rs-font-heading);
+  font-weight: 600;
 }
 
 .project-grid {
