@@ -56,10 +56,14 @@ async function listAll<T>(store: StoreName): Promise<T[]> {
   return requestToPromise(tx.objectStore(store).getAll() as IDBRequest<T[]>);
 }
 
+function clonePlain<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
 async function putItem<T>(store: StoreName, value: T): Promise<T> {
   const db = await openDb();
   const tx = db.transaction(store, 'readwrite');
-  await requestToPromise(tx.objectStore(store).put(value as unknown));
+  await requestToPromise(tx.objectStore(store).put(clonePlain(value) as unknown));
   return value;
 }
 
@@ -79,7 +83,7 @@ async function bulkPut<T>(store: StoreName, items: T[]): Promise<void> {
   const db = await openDb();
   const tx = db.transaction(store, 'readwrite');
   const os = tx.objectStore(store);
-  for (const item of items) os.put(item as unknown);
+  for (const item of items) os.put(clonePlain(item) as unknown);
   await new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error || new Error('批量写入失败'));

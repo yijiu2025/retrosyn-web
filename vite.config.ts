@@ -2,8 +2,8 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { fileURLToPath, URL } from 'node:url';
 
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? process.env.VITE_BASE || '/retrosyn/' : '/',
+export default defineConfig(({ mode }) => ({
+  base: mode === 'production' ? process.env.VITE_BASE || '/retrosyn/' : '/',
   plugins: [vue()],
   resolve: {
     alias: {
