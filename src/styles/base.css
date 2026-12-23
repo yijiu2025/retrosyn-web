@@ -412,3 +412,13 @@ body {
     overflow-x: hidden;
   }
 }
+
+/* 手机端内容卡片用轻量表面，避免多次玻璃重绘拖慢切 Tab */
+@media (max-width: 1023px) {
+  .glass-card {
+    background: var(--rs-surface-solid);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

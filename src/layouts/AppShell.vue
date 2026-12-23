@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import {
   Bell,
@@ -11,12 +11,13 @@ import {
   UserRound,
   Wrench
 } from '@lucide/vue';
-import { GlassButton, GlassCard, GlassTabBar, type GlassTabBarItem } from '@thegw/liquidglass-vue';
+import { GlassCard, GlassTabBar, type GlassTabBarItem } from '@thegw/liquidglass-vue';
 
 const route = useRoute();
 const router = useRouter();
 
 const theme = ref<'dark' | 'light'>('dark');
+const activeTab = ref(String(route.meta.tab || 'projects'));
 
 const tabs = [
   { name: 'projects', label: '项目', icon: FolderKanban },
@@ -34,14 +35,21 @@ const tabIcons: Record<string, typeof FolderKanban> = {
   me: UserRound
 };
 
-const activeTab = computed({
-  get: () => String(route.meta.tab || 'projects'),
-  set: (value: string | null) => {
-    if (!value) return;
-    const target = tabs.find(tab => tab.name === value);
-    if (target) void router.push({ name: target.name });
+watch(
+  () => route.meta.tab,
+  tab => {
+    if (typeof tab === 'string' && tab) activeTab.value = tab;
   }
-});
+);
+
+function selectTab(value: string | null): void {
+  if (!value || value === activeTab.value) return;
+  const target = tabs.find(tab => tab.name === value);
+  if (!target) return;
+  // 先切换本地选中态，避免等待路由懒加载造成点击延迟感
+  activeTab.value = target.name;
+  void router.push({ name: target.name });
+}
 
 function applyTheme(next: 'dark' | 'light'): void {
   theme.value = next;
@@ -103,7 +111,7 @@ onMounted(() => {
                 class="app-shell__nav-item"
                 :class="{ 'is-active': activeTab === tab.name }"
                 type="button"
-                @click="activeTab = tab.name"
+                @click="selectTab(tab.name)"
               >
                 <component
                   :is="tab.icon"
@@ -142,51 +150,51 @@ onMounted(() => {
                 <span>RetroSyn</span>
               </div>
               <div class="app-shell__top-actions">
-                <GlassButton
-                  size="sm"
+                <button
+                  class="shell-icon-btn"
+                  type="button"
                   aria-label="搜索"
                   @click="router.push({ name: 'search' })"
                 >
-                  <template #icon>
-                    <Search
-                      :size="18"
-                      :stroke-width="1.5"
-                    />
-                  </template>
-                </GlassButton>
-                <GlassButton
-                  size="sm"
+                  <Search
+                    :size="18"
+                    :stroke-width="1.5"
+                  />
+                </button>
+                <button
+                  class="shell-icon-btn"
+                  type="button"
                   aria-label="消息"
                   @click="router.push({ name: 'messages' })"
                 >
-                  <template #icon>
-                    <Bell
-                      :size="18"
-                      :stroke-width="1.5"
-                    />
-                  </template>
-                </GlassButton>
-                <GlassButton
-                  class="app-shell__top-theme"
-                  size="sm"
+                  <Bell
+                    :size="18"
+                    :stroke-width="1.5"
+                  />
+                </button>
+                <button
+                  class="shell-icon-btn app-shell__top-theme"
+                  type="button"
                   :aria-label="theme === 'dark' ? '切换浅色模式' : '切换深色模式'"
                   @click="toggleTheme"
                 >
-                  <template #icon>
-                    <component
-                      :is="theme === 'dark' ? Sun : Moon"
-                      :size="18"
-                      :stroke-width="1.5"
-                    />
-                  </template>
-                </GlassButton>
+                  <component
+                    :is="theme === 'dark' ? Sun : Moon"
+                    :size="18"
+                    :stroke-width="1.5"
+                  />
+                </button>
               </div>
             </div>
           </GlassCard>
         </header>
 
         <main class="app-shell__content">
-          <RouterView />
+          <RouterView v-slot="{ Component }">
+            <KeepAlive>
+              <component :is="Component" />
+            </KeepAlive>
+          </RouterView>
         </main>
       </div>
     </div>
@@ -196,11 +204,14 @@ onMounted(() => {
       aria-label="底部导航"
     >
       <GlassTabBar
-        v-model="activeTab"
+        :model-value="activeTab"
         :items="tabItems"
         mode="both"
+        :blur="6"
+        :collapse-on-scroll="false"
         inline
         label="主导航"
+        @update:model-value="selectTab"
       >
         <template #icon="{ item, active }">
           <component
@@ -330,7 +341,26 @@ onMounted(() => {
 .app-shell__top-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+}
+
+.shell-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease-out;
+}
+
+.shell-icon-btn:hover {
+  background: var(--rs-surface-2);
 }
 
 .app-shell__content {

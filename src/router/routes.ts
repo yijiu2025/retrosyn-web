@@ -1,5 +1,9 @@
 import type { RouteRecordRaw } from 'vue-router';
 import AppShell from '@/layouts/AppShell.vue';
+import ProjectsHomeView from '@/views/projects/ProjectsHomeView.vue';
+import NotesListView from '@/views/notes/NotesListView.vue';
+import ToolsHomeView from '@/views/tools/ToolsHomeView.vue';
+import ProfileView from '@/views/profile/ProfileView.vue';
 
 const routes: RouteRecordRaw[] = [
   {
@@ -10,7 +14,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'projects',
         name: 'projects',
-        component: () => import('@/views/projects/ProjectsHomeView.vue'),
+        component: ProjectsHomeView,
         meta: { title: '项目', tab: 'projects' }
       },
       {
@@ -34,19 +38,19 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'notes',
         name: 'notes',
-        component: () => import('@/views/notes/NotesListView.vue'),
+        component: NotesListView,
         meta: { title: '笔记', tab: 'notes' }
       },
       {
         path: 'tools',
         name: 'tools',
-        component: () => import('@/views/tools/ToolsHomeView.vue'),
+        component: ToolsHomeView,
         meta: { title: '工具', tab: 'tools' }
       },
       {
         path: 'me',
         name: 'me',
-        component: () => import('@/views/profile/ProfileView.vue'),
+        component: ProfileView,
         meta: { title: '我的', tab: 'me' }
       },
       {
