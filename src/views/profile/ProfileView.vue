@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { Download, RefreshCw, Upload } from '@lucide/vue';
+import { Cloud, Download, RefreshCw, Trash2, Upload } from '@lucide/vue';
 import { useRetrosynStore } from '@/stores/retrosyn';
+import {
+  createCloudBackup,
+  deleteCloudBackup,
+  getCloudBackup,
+  listCloudBackups,
+  type CloudBackupItem
+} from '@/api/retrosyn';
 import type { BackupSnapshot } from '@/local/types';
 
 const store = useRetrosynStore();
@@ -10,6 +17,70 @@ const error = ref('');
 const serverStatus = ref<'unknown' | 'ok' | 'offline'>('unknown');
 const serverMessage = ref('');
 const fileInput = ref<HTMLInputElement | null>(null);
+const cloudItems = ref<CloudBackupItem[]>([]);
+const cloudLoading = ref(false);
+const cloudMessage = ref('');
+const cloudError = ref('');
+
+async function loadCloudBackups(): Promise<void> {
+  cloudError.value = '';
+  cloudLoading.value = true;
+  try {
+    const data = await listCloudBackups();
+    cloudItems.value = data.items || [];
+  } catch (err) {
+    cloudError.value = err instanceof Error ? err.message : '获取云端备份失败（需登录）';
+  } finally {
+    cloudLoading.value = false;
+  }
+}
+
+async function uploadCloudBackup(): Promise<void> {
+  cloudError.value = '';
+  cloudMessage.value = '';
+  cloudLoading.value = true;
+  try {
+    const snapshot = await store.exportAll();
+    await createCloudBackup({
+      content: JSON.stringify(snapshot),
+      deviceName: navigator.platform || 'web',
+      note: `本机 ${store.projects.length} 个项目`,
+      encrypted: false
+    });
+    cloudMessage.value = '已上传本地快照到云端备份';
+    await loadCloudBackups();
+  } catch (err) {
+    cloudError.value = err instanceof Error ? err.message : '上传云端备份失败（需登录）';
+  } finally {
+    cloudLoading.value = false;
+  }
+}
+
+async function restoreCloudBackup(publicId: string): Promise<void> {
+  cloudError.value = '';
+  cloudMessage.value = '';
+  cloudLoading.value = true;
+  try {
+    const detail = await getCloudBackup(publicId);
+    const snapshot = JSON.parse(detail.content) as BackupSnapshot;
+    await store.importAll(snapshot);
+    cloudMessage.value = `已从云端备份恢复 ${store.projects.length} 个项目`;
+  } catch (err) {
+    cloudError.value = err instanceof Error ? err.message : '恢复失败';
+  } finally {
+    cloudLoading.value = false;
+  }
+}
+
+async function removeCloudBackup(publicId: string): Promise<void> {
+  cloudError.value = '';
+  try {
+    await deleteCloudBackup(publicId);
+    cloudItems.value = cloudItems.value.filter(item => item.publicId !== publicId);
+  } catch (err) {
+    cloudError.value = err instanceof Error ? err.message : '删除失败';
+  }
+}
 
 async function exportBackup(): Promise<void> {
   error.value = '';
@@ -127,6 +198,91 @@ onMounted(async () => {
         class="error-text"
       >
         {{ error }}
+      </div>
+    </article>
+
+    <article class="glass-card stack">
+      <div class="row">
+        <Cloud :size="18" />
+        <h2 class="profile-title">
+          云端备份
+        </h2>
+      </div>
+      <p
+        class="caption"
+        style="margin: 0"
+      >
+        本机数据仍是权威来源；云端只保存手动上传的快照，用于换机恢复。需登录账号。
+      </p>
+      <div class="row row--wrap">
+        <button
+          class="btn btn--primary"
+          type="button"
+          :disabled="cloudLoading"
+          @click="uploadCloudBackup"
+        >
+          上传当前快照
+        </button>
+        <button
+          class="btn"
+          type="button"
+          :disabled="cloudLoading"
+          @click="loadCloudBackups"
+        >
+          <RefreshCw :size="16" />
+          刷新云端列表
+        </button>
+      </div>
+      <div
+        v-if="cloudMessage"
+        class="success-text"
+      >
+        {{ cloudMessage }}
+      </div>
+      <div
+        v-if="cloudError"
+        class="error-text"
+      >
+        {{ cloudError }}
+      </div>
+      <div
+        v-if="cloudItems.length > 0"
+        class="stack"
+        style="gap: 8px"
+      >
+        <div
+          v-for="item in cloudItems"
+          :key="item.publicId"
+          class="row row--between"
+        >
+          <div
+            class="stack"
+            style="gap: 2px"
+          >
+            <strong>{{ item.note || item.deviceName || '备份快照' }}</strong>
+            <span class="caption">
+              {{ new Date(item.createdAt || Date.now()).toLocaleString() }} · {{ Math.ceil((item.sizeBytes || 0) / 1024) }} KB
+            </span>
+          </div>
+          <div class="row">
+            <button
+              class="btn btn--sm"
+              type="button"
+              :disabled="cloudLoading"
+              @click="restoreCloudBackup(item.publicId)"
+            >
+              恢复
+            </button>
+            <button
+              class="btn btn--sm btn--ghost btn--danger"
+              type="button"
+              aria-label="删除云端备份"
+              @click="removeCloudBackup(item.publicId)"
+            >
+              <Trash2 :size="14" />
+            </button>
+          </div>
+        </div>
       </div>
     </article>
 

@@ -1,5 +1,5 @@
 import APP_CONFIG from '@/config/app';
-import { post } from './http/client';
+import { get, post, del } from './http/client';
 
 export interface LlmAnalyzeResult {
   module: string;
@@ -12,6 +12,20 @@ export interface LlmAnalyzeResult {
 export interface RestrictedCheckResult {
   blocked: boolean;
   matches: Array<{ key: string; name: string; category: string; matchedBy: string }>;
+}
+
+export interface CloudBackupItem {
+  publicId: string;
+  deviceName?: string;
+  note?: string;
+  sizeBytes: number;
+  sha256?: string;
+  encrypted: boolean;
+  createdAt?: string;
+}
+
+export interface CloudBackupDetail extends CloudBackupItem {
+  content: string;
 }
 
 function analyzeStepContext(payload: {
@@ -35,4 +49,33 @@ function checkRestricted(payload: Record<string, unknown>): Promise<RestrictedCh
   return post<RestrictedCheckResult>(`${APP_CONFIG.apiPrefix}/chem/restricted-check`, payload);
 }
 
-export { analyzeStepContext, followupContext, checkRestricted };
+function listCloudBackups(): Promise<{ items: CloudBackupItem[]; total: number }> {
+  return get<{ items: CloudBackupItem[]; total: number }>(`${APP_CONFIG.apiPrefix}/backups`);
+}
+
+function createCloudBackup(payload: {
+  content: string;
+  deviceName?: string;
+  note?: string;
+  encrypted?: boolean;
+}): Promise<CloudBackupDetail> {
+  return post<CloudBackupDetail>(`${APP_CONFIG.apiPrefix}/backups`, payload);
+}
+
+function getCloudBackup(publicId: string): Promise<CloudBackupDetail> {
+  return get<CloudBackupDetail>(`${APP_CONFIG.apiPrefix}/backups/${publicId}`);
+}
+
+function deleteCloudBackup(publicId: string): Promise<{ deleted: boolean }> {
+  return del<{ deleted: boolean }>(`${APP_CONFIG.apiPrefix}/backups/${publicId}`);
+}
+
+export {
+  analyzeStepContext,
+  followupContext,
+  checkRestricted,
+  listCloudBackups,
+  createCloudBackup,
+  getCloudBackup,
+  deleteCloudBackup
+};
