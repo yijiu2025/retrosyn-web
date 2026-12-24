@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Plus, Star } from '@lucide/vue';
+import { Check, SlidersHorizontal, Star, X } from '@lucide/vue';
 import NewProjectSheet from '@/components/project/NewProjectSheet.vue';
 import StructurePreview from '@/components/mol/StructurePreview.vue';
 import { useRetrosynStore } from '@/stores/retrosyn';
@@ -24,6 +24,17 @@ const filterChips = [
   { key: 'favorite', label: '收藏' },
   { key: 'archived', label: '已归档' }
 ] as const;
+
+const sortOptions = [
+  { key: 'updated', label: '按更新时间' },
+  { key: 'name', label: '按名称' },
+  { key: 'routes', label: '按路线数' }
+] as const;
+
+const drawerOpen = ref(false);
+const currentFilterLabel = computed(
+  () => filterChips.find(item => item.key === filter.value)?.label || '全部'
+);
 
 function routeCount(projectId: string): number {
   return store.routes.filter(item => item.projectId === projectId).length;
@@ -103,50 +114,27 @@ onMounted(() => {
 
 <template>
   <section class="page">
-    <div class="toolbar">
-      <div class="filter-bar">
-        <button
-          v-for="chip in filterChips"
-          :key="chip.key"
-          class="filter-pill"
-          :class="{ 'is-active': filter === chip.key }"
-          type="button"
-          @click="filter = chip.key"
-        >
-          {{ chip.label }}
-        </button>
-      </div>
-      <select
-        v-model="sortBy"
-        class="select sort-select"
-        aria-label="排序方式"
+    <div class="filter-row">
+      <span
+        v-if="filter !== 'all'"
+        class="chip chip--primary"
+      >{{ currentFilterLabel }}</span>
+      <button
+        class="btn btn--sm filter-trigger"
+        :class="{ 'btn--primary': filter !== 'all' }"
+        type="button"
+        @click="drawerOpen = true"
       >
-        <option value="updated">
-          按更新时间
-        </option>
-        <option value="name">
-          按名称
-        </option>
-        <option value="routes">
-          按路线数
-        </option>
-      </select>
+        <SlidersHorizontal :size="14" />
+        筛选
+      </button>
     </div>
 
     <div
       v-if="filtered.length === 0"
       class="empty"
     >
-      <div>{{ filter === 'all' ? '还没有合成项目' : '当前筛选下没有匹配的项目' }}</div>
-      <button
-        v-if="filter === 'all'"
-        class="btn btn--primary btn--sm"
-        type="button"
-        @click="showCreate = true"
-      >
-        <Plus :size="14" />
-        创建第一个项目
-      </button>
+      {{ filter === 'all' ? '还没有合成项目' : '当前筛选下没有匹配的项目' }}
     </div>
 
     <div
@@ -203,6 +191,99 @@ onMounted(() => {
       </article>
     </div>
 
+    <Teleport to="body">
+      <div
+        v-if="drawerOpen"
+        class="filter-layer"
+      >
+        <div class="filter-drawer-shell">
+          <div
+            class="filter-drawer-backdrop"
+            @click="drawerOpen = false"
+          />
+          <aside
+            class="filter-drawer"
+            role="dialog"
+            aria-label="筛选与排序"
+          >
+            <header class="row row--between filter-drawer__head">
+              <strong class="t-16 fw-600">筛选</strong>
+              <button
+                class="icon-btn glass-circle"
+                type="button"
+                aria-label="关闭筛选"
+                @click="drawerOpen = false"
+              >
+                <X
+                  :size="18"
+                  :stroke-width="1.6"
+                />
+              </button>
+            </header>
+
+            <div class="filter-group">
+              <div class="t-12 muted filter-group__title">
+                状态
+              </div>
+              <button
+                v-for="item in filterChips"
+                :key="item.key"
+                class="filter-option"
+                :class="{ 'is-active': filter === item.key }"
+                type="button"
+                @click="filter = item.key"
+              >
+                <span>{{ item.label }}</span>
+                <Check
+                  v-if="filter === item.key"
+                  :size="16"
+                  :stroke-width="2"
+                />
+              </button>
+            </div>
+
+            <div class="filter-group">
+              <div class="t-12 muted filter-group__title">
+                排序
+              </div>
+              <button
+                v-for="item in sortOptions"
+                :key="item.key"
+                class="filter-option"
+                :class="{ 'is-active': sortBy === item.key }"
+                type="button"
+                @click="sortBy = item.key"
+              >
+                <span>{{ item.label }}</span>
+                <Check
+                  v-if="sortBy === item.key"
+                  :size="16"
+                  :stroke-width="2"
+                />
+              </button>
+            </div>
+
+            <div class="filter-drawer__footer">
+              <button
+                class="btn"
+                type="button"
+                @click="filter = 'all'; sortBy = 'updated'"
+              >
+                重置
+              </button>
+              <button
+                class="btn btn--primary"
+                type="button"
+                @click="drawerOpen = false"
+              >
+                完成
+              </button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </Teleport>
+
     <NewProjectSheet
       :open="showCreate"
       @close="showCreate = false"
@@ -212,53 +293,130 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.toolbar {
+.filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.filter-trigger {
+  flex-shrink: 0;
+}
+
+.filter-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  justify-content: center;
+}
+
+.filter-drawer-shell {
+  position: relative;
+  width: 100%;
+  max-width: 412px;
+  height: 100%;
+  overflow: hidden;
+}
+
+.filter-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  animation: filter-fade 0.2s ease;
+}
+
+.filter-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: min(320px, 86%);
+  padding: calc(var(--safe-top) + 8px) 16px calc(var(--safe-bottom) + 16px);
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  animation: filter-slide 0.26s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.filter-drawer__head {
+  min-height: 40px;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.filter-group__title {
+  padding: 0 4px 4px;
+}
+
+.filter-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.filter-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.filter-pill {
-  min-height: 32px;
+  width: 100%;
+  min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--rs-border);
-  border-radius: 999px;
-  background: var(--rs-surface);
-  color: var(--rs-muted);
-  font-size: var(--rs-font-caption);
-  font-weight: 500;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
   cursor: pointer;
   transition:
     background-color 0.14s ease,
-    border-color 0.14s ease,
-    color 0.14s ease;
+    color 0.14s ease,
+    border-color 0.14s ease;
 }
 
-.filter-pill:hover {
-  border-color: var(--rs-border-strong);
-  color: var(--rs-text);
+.filter-option:hover {
+  background: var(--surface-subtle);
 }
 
-.filter-pill.is-active {
+.filter-option.is-active {
   border-color: transparent;
-  background: var(--rs-primary);
-  color: #fff;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
 }
 
-.sort-select {
-  width: auto;
-  min-height: 34px;
-  padding: 4px 10px;
-  font-size: var(--rs-font-caption);
+.filter-drawer__footer {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.filter-drawer__footer .btn {
+  flex: 1;
+}
+
+@keyframes filter-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes filter-slide {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
 }
 
 .project-grid {
