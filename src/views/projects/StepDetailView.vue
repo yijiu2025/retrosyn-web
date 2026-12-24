@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { LoaderCircle, Send, Sparkles } from '@lucide/vue';
-import BackHeader from '@/components/BackHeader.vue';
+import StructurePreview from '@/components/mol/StructurePreview.vue';
 import StoichTable from '@/components/StoichTable.vue';
 import { analyzeStepContext, followupContext } from '@/api/retrosyn';
 import { useRetrosynStore } from '@/stores/retrosyn';
@@ -240,11 +240,6 @@ void store.init();
 
 <template>
   <section class="page">
-    <BackHeader
-      :title="step ? `步骤 ${step.stepIndex} · ${step.productName || '未命名产物'}` : '步骤详情'"
-      :subtitle="routeRecord?.name"
-      :to="{ name: 'routeDetail', params: { projectId, routeId } }"
-    />
     <div
       v-if="!step"
       class="empty"
@@ -252,16 +247,27 @@ void store.init();
       步骤不存在或已删除
     </div>
     <template v-else>
-      <article class="glass-card stack">
-        <div class="row row--between row--wrap">
-          <strong>{{ step.productName || '未命名产物' }}</strong>
-          <div class="row">
-            <span class="chip chip--primary">步骤 {{ step.stepIndex }}</span>
-            <span class="chip">{{ step.status }}</span>
-          </div>
+      <article class="glass-card step-hero">
+        <div class="step-hero__preview">
+          <StructurePreview
+            :smiles="step.productSmiles"
+            compact
+          />
         </div>
-        <div class="mono muted">
-          {{ step.productSmiles }}
+        <div
+          class="stack"
+          style="gap: 8px; flex: 1; min-width: 0"
+        >
+          <div class="row row--between row--wrap">
+            <strong style="font-size: 16px">{{ step.productName || '未命名产物' }}</strong>
+            <div class="row">
+              <span class="chip chip--primary">步骤 {{ step.stepIndex }}</span>
+              <span class="chip">{{ step.status }}</span>
+            </div>
+          </div>
+          <div class="mono muted">
+            {{ step.productSmiles }}
+          </div>
         </div>
       </article>
 
@@ -629,6 +635,28 @@ void store.init();
 </template>
 
 <style scoped>
+.step-hero {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.step-hero__preview {
+  width: 112px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 480px) {
+  .step-hero {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .step-hero__preview {
+    width: 100%;
+  }
+}
+
 .group-title {
   margin: 0;
   font-size: var(--rs-font-title);

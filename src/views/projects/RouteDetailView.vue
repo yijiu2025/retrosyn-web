@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowDown, Copy, LoaderCircle, Plus, Share2, Sparkles } from '@lucide/vue';
-import BackHeader from '@/components/BackHeader.vue';
+import { ChevronRight, Copy, LoaderCircle, Plus, Share2, Sparkles } from '@lucide/vue';
 import { cancelJob, createShare, getJob, submitJob, type JobRecord } from '@/api/retrosyn';
 import { useRetrosynStore } from '@/stores/retrosyn';
+import { useUiStore } from '@/stores/ui';
 
 const route = useRoute();
 const router = useRouter();
 const store = useRetrosynStore();
+const ui = useUiStore();
 
 const projectId = computed(() => String(route.params.projectId));
 const routeId = computed(() => String(route.params.routeId));
@@ -34,6 +35,20 @@ const shareBusy = ref(false);
 const shareError = ref('');
 const shareLink = ref('');
 const shareExpiresAt = ref('');
+const shareCopied = ref(false);
+
+const originLabels: Record<string, string> = {
+  manual: '手动添加',
+  ai_single: 'AI 单步预测',
+  ai_multi: 'AI 多步'
+};
+
+const statusLabels: Record<string, string> = {
+  pending: '待实验',
+  running: '进行中',
+  done: '已完成',
+  failed: '失败'
+};
 
 function buildSnapshot(): Record<string, unknown> {
   return {
@@ -81,8 +96,12 @@ async function shareRoute(): Promise<void> {
   }
 }
 
-function copyShareLink(): void {
-  void navigator.clipboard?.writeText(shareLink.value);
+async function copyShareLink(): Promise<void> {
+  await navigator.clipboard?.writeText(shareLink.value);
+  shareCopied.value = true;
+  setTimeout(() => {
+    shareCopied.value = false;
+  }, 1500);
 }
 
 const aiCandidates = computed(() => aiJob.value?.resultJson?.reactions || []);
@@ -198,10 +217,28 @@ async function adoptCandidate(index: number): Promise<void> {
   openStep(step.id);
 }
 
+watch(
+  () => ui.newStepTick,
+  () => {
+    showCreate.value = true;
+  }
+);
+
+watch(
+  () => route.query.ai,
+  val => {
+    if (val === '1') {
+      aiOpen.value = true;
+      aiSmiles.value =
+        project.value?.targetSmiles || steps.value[steps.value.length - 1]?.productSmiles || '';
+    }
+  },
+  { immediate: true }
+);
+
 onMounted(async () => {
   await store.init();
-  if (route.query.ai === '1') {
-    aiOpen.value = true;
+  if (aiOpen.value && !aiSmiles.value) {
     aiSmiles.value =
       project.value?.targetSmiles || steps.value[steps.value.length - 1]?.productSmiles || '';
   }
@@ -212,11 +249,6 @@ onUnmounted(stopPolling);
 
 <template>
   <section class="page">
-    <BackHeader
-      :title="currentRoute?.name || '路线'"
-      :subtitle="project?.targetName || project?.name"
-      :to="{ name: 'projectDetail', params: { projectId } }"
-    />
     <div
       v-if="!currentRoute"
       class="empty"
@@ -224,9 +256,17 @@ onUnmounted(stopPolling);
       路线不存在或已删除
     </div>
     <template v-else>
+      <div class="stack-sm">
+        <div class="t-16 fw-600">
+          {{ currentRoute.name }}
+        </div>
+        <div class="t-12 muted">
+          {{ project?.targetName || project?.name }} · {{ steps.length }} 个步骤
+        </div>
+      </div>
       <div class="row row--between row--wrap">
         <span class="caption">{{ steps.length }} 个步骤 · 从目标产物向原料逐步逆推</span>
-        <div class="row">
+        <div class="row row--wrap">
           <button
             class="btn btn--sm"
             type="button"
@@ -238,6 +278,7 @@ onUnmounted(stopPolling);
           </button>
           <button
             class="btn btn--sm"
+            :class="{ 'btn--primary': aiOpen }"
             type="button"
             @click="openAi"
           >
@@ -289,7 +330,7 @@ onUnmounted(stopPolling);
               @click="copyShareLink"
             >
               <Copy :size="14" />
-              复制
+              {{ shareCopied ? '已复制' : '复制' }}
             </button>
           </div>
           <div class="caption">
@@ -459,44 +500,51 @@ onUnmounted(stopPolling);
       </div>
       <div
         v-else
-        class="page"
+        class="timeline"
       >
-        <template
+        <div
           v-for="(step, index) in steps"
           :key="step.id"
+          class="timeline__item"
         >
+          <div class="timeline__rail">
+            <span class="timeline__dot">{{ step.stepIndex }}</span>
+            <span
+              v-if="index < steps.length - 1"
+              class="timeline__line"
+            />
+          </div>
           <button
-            class="list-card"
+            class="list-card timeline__card"
             type="button"
             @click="openStep(step.id)"
           >
             <div
               class="stack"
-              style="gap: 4px; text-align: left; min-width: 0"
+              style="gap: 6px; text-align: left; min-width: 0; flex: 1"
             >
-              <div class="row">
-                <span class="chip chip--primary">步骤 {{ step.stepIndex }}</span>
+              <div class="row row--between row--wrap">
                 <strong>{{ step.productName || '未命名产物' }}</strong>
+                <div class="row">
+                  <span class="chip chip--primary">{{ originLabels[step.origin] || step.origin }}</span>
+                  <span class="chip">{{ statusLabels[step.status] || step.status }}</span>
+                </div>
               </div>
               <span class="mono muted">{{ step.productSmiles }}</span>
-              <span class="caption">
-                {{ step.origin === 'manual' ? '手动创建' : step.origin }} · {{ step.status }}
+              <span
+                v-if="step.reactantsJson?.length"
+                class="caption"
+              >
+                前体数：{{ step.reactantsJson.length }} 个
               </span>
             </div>
-            <span class="caption">打开 →</span>
-          </button>
-          <div
-            v-if="index < steps.length - 1"
-            class="row"
-            style="justify-content: center"
-            aria-hidden="true"
-          >
-            <ArrowDown
+            <ChevronRight
               :size="18"
               class="muted"
+              style="flex-shrink: 0"
             />
-          </div>
-        </template>
+          </button>
+        </div>
       </div>
     </template>
   </section>
@@ -508,6 +556,54 @@ onUnmounted(stopPolling);
   padding: 12px;
   border-radius: var(--rs-radius-sm);
   background: var(--rs-surface-2);
+  border: 1px solid var(--rs-border);
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.timeline__item {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.timeline__rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 28px;
+  flex-shrink: 0;
+  padding-top: 16px;
+}
+
+.timeline__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--rs-primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.timeline__line {
+  flex: 1;
+  width: 2px;
+  margin-top: 6px;
+  margin-bottom: -16px;
+  background: var(--rs-border-strong);
+  border-radius: 2px;
+}
+
+.timeline__card {
+  margin-bottom: 12px;
 }
 
 .spin {

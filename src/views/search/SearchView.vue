@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { Search } from '@lucide/vue';
-import BackHeader from '@/components/BackHeader.vue';
+import { ChevronRight, Search } from '@lucide/vue';
 import { useRetrosynStore } from '@/stores/retrosyn';
 
 const router = useRouter();
@@ -83,22 +82,14 @@ onMounted(() => {
 
 <template>
   <section class="page">
-    <BackHeader
-      title="搜索"
-      :to="{ name: 'projects' }"
-    />
-    <div
-      class="row glass-card"
-      style="padding: 8px"
-    >
+    <div class="search-box">
       <Search
         :size="18"
         class="muted"
       />
       <input
         v-model="keyword"
-        class="input"
-        style="border: 0; box-shadow: none; min-height: 32px"
+        class="search-box__input"
         placeholder="搜索产物、步骤、路线、笔记"
         autofocus
       >
@@ -128,7 +119,7 @@ onMounted(() => {
       >
         <div
           class="stack"
-          style="gap: 4px; text-align: left; min-width: 0"
+          style="gap: 4px; text-align: left; min-width: 0; flex: 1"
         >
           <div class="row">
             <span class="chip chip--primary">{{ item.type }}</span>
@@ -136,6 +127,11 @@ onMounted(() => {
           </div>
           <span class="mono muted">{{ item.subtitle }}</span>
         </div>
+        <ChevronRight
+          :size="18"
+          class="muted"
+          style="flex-shrink: 0"
+        />
       </button>
     </div>
   </section>

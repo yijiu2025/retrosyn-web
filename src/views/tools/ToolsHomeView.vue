@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { Camera, ShieldAlert } from '@lucide/vue';
+import { Calculator, Camera, ShieldAlert } from '@lucide/vue';
 import StoichTable from '@/components/StoichTable.vue';
 import { checkRestricted, ocrImage, type RestrictedCheckResult } from '@/api/retrosyn';
 import type { StoichRow } from '@/local/types';
@@ -73,16 +73,6 @@ async function runCheck(): Promise<void> {
 
 <template>
   <section class="page">
-    <header>
-      <h1 style="margin: 0; font-size: var(--rs-font-heading)">
-        工具
-      </h1>
-      <div class="caption">
-        本地投料计算与管制物质检查
-      </div>
-    </header>
-
-
     <article class="glass-card stack">
       <div class="row">
         <Camera :size="18" />
@@ -143,9 +133,15 @@ async function runCheck(): Promise<void> {
     </article>
 
     <article class="glass-card stack">
-      <h2 class="tool-title">
-        投料计算器
-      </h2>
+      <div class="row">
+        <Calculator :size="18" />
+        <h2
+          class="tool-title"
+          style="margin: 0"
+        >
+          投料计算器
+        </h2>
+      </div>
       <p
         class="caption"
         style="margin: 0"

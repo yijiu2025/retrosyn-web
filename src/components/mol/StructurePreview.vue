@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { Atom } from '@lucide/vue';
 import { depictStructure } from '@/api/retrosyn';
 
 const props = defineProps<{
@@ -7,7 +8,6 @@ const props = defineProps<{
   compact?: boolean;
 }>();
 
-const cache = new Map<string, string>();
 const svgDataUrl = ref('');
 const loading = ref(false);
 const failed = ref(false);
@@ -28,7 +28,7 @@ async function load(): Promise<void> {
     svgDataUrl.value = '';
     return;
   }
-  const cached = cache.get(smiles);
+  const cached = svgCache.get(smiles);
   if (cached) {
     svgDataUrl.value = cached;
     return;
@@ -38,7 +38,7 @@ async function load(): Promise<void> {
     const res = await depictStructure(smiles);
     if (res.ok && res.data) {
       const url = toDataUrl(res.data);
-      cache.set(smiles, url);
+      svgCache.set(smiles, url);
       svgDataUrl.value = url;
     } else {
       failed.value = true;
@@ -59,6 +59,10 @@ watch(
 );
 </script>
 
+<script lang="ts">
+const svgCache = new Map<string, string>();
+</script>
+
 <template>
   <div
     class="structure-preview"
@@ -74,10 +78,18 @@ watch(
       v-else
       class="structure-preview__fallback"
     >
+      <Atom
+        :size="compact ? 22 : 28"
+        :stroke-width="1.5"
+        class="structure-preview__icon"
+      />
       <span
         v-if="loading"
         class="caption"
-      >结构预览加载中…</span>
+      >结构加载中…</span>
+      <template v-else-if="compact">
+        <span class="caption">{{ failed ? '离线预览' : '暂无结构' }}</span>
+      </template>
       <template v-else>
         <span class="mono">{{ smiles || '未填写 SMILES' }}</span>
         <span
@@ -94,17 +106,22 @@ watch(
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 120px;
-  padding: 8px;
+  min-height: 128px;
+  padding: 10px;
   border: 1px solid var(--rs-border);
   border-radius: var(--rs-radius-sm);
-  background: var(--rs-surface-solid);
+  background: #ffffff;
+  color: #475569;
+}
+
+:global([data-theme='dark']) .structure-preview {
+  background: rgba(255, 255, 255, 0.94);
 }
 
 .structure-preview--compact {
-  min-height: 72px;
-  max-height: 96px;
-  padding: 4px;
+  min-height: 84px;
+  max-height: 104px;
+  padding: 6px;
 }
 
 .structure-preview__img {
@@ -112,11 +129,10 @@ watch(
   max-width: 100%;
   max-height: 220px;
   object-fit: contain;
-  background: #fff;
 }
 
 .structure-preview--compact .structure-preview__img {
-  max-height: 80px;
+  max-height: 88px;
 }
 
 .structure-preview__fallback {
@@ -125,5 +141,14 @@ watch(
   align-items: center;
   gap: 4px;
   text-align: center;
+  padding: 4px;
+}
+
+.structure-preview__icon {
+  opacity: 0.45;
+}
+
+.structure-preview__fallback .caption {
+  color: #64748b;
 }
 </style>

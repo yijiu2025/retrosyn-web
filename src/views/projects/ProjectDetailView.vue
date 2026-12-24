@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Copy, Pencil, Plus, Star, Trash2 } from '@lucide/vue';
+import { ChevronRight, Copy, Pencil, Plus, Star, Trash2 } from '@lucide/vue';
 import NewRouteSheet from '@/components/project/NewRouteSheet.vue';
-import BackHeader from '@/components/BackHeader.vue';
 import StructurePreview from '@/components/mol/StructurePreview.vue';
 import { useRetrosynStore } from '@/stores/retrosyn';
+import { useUiStore } from '@/stores/ui';
 
 const route = useRoute();
 const router = useRouter();
 const store = useRetrosynStore();
+const ui = useUiStore();
 
 const projectId = computed(() => String(route.params.projectId));
 const project = computed(() => store.projects.find(item => item.id === projectId.value));
@@ -22,6 +23,19 @@ const editName = ref('');
 const editCas = ref('');
 const editSmiles = ref('');
 const editError = ref('');
+
+const statusLabels: Record<string, string> = {
+  active: '进行中',
+  completed: '已完成',
+  archived: '已归档'
+};
+
+const modeLabels: Record<string, string> = {
+  auto_step: 'AI 单步',
+  manual_step: '手动/逐步',
+  auto_multi: 'AI 多步',
+  canvas: '画布'
+};
 
 function stepCount(routeId: string): number {
   return store.steps.filter(step => step.routeId === routeId).length;
@@ -39,11 +53,11 @@ function openRoute(id: string): void {
   });
 }
 
-function onRouteCreated(route: { id: string }, aiSingle: boolean): void {
+function onRouteCreated(created: { id: string }, aiSingle: boolean): void {
   showCreate.value = false;
   void router.push({
     name: 'routeDetail',
-    params: { projectId: projectId.value, routeId: route.id },
+    params: { projectId: projectId.value, routeId: created.id },
     query: aiSingle ? { ai: '1' } : undefined
   });
 }
@@ -101,6 +115,13 @@ async function deleteProject(): Promise<void> {
   void router.push({ name: 'projects' });
 }
 
+watch(
+  () => ui.newRouteTick,
+  () => {
+    showCreate.value = true;
+  }
+);
+
 onMounted(async () => {
   await store.init();
 });
@@ -108,36 +129,6 @@ onMounted(async () => {
 
 <template>
   <section class="page">
-    <BackHeader
-      title="项目详情"
-      :to="{ name: 'projects' }"
-    >
-      <template
-        v-if="project"
-        #actions
-      >
-        <button
-          class="btn btn--sm"
-          type="button"
-          @click="toggleFavorite"
-        >
-          <Star
-            :size="14"
-            :fill="project.favorite ? 'currentColor' : 'none'"
-          />
-          {{ project.favorite ? '已收藏' : '收藏' }}
-        </button>
-        <button
-          class="btn btn--sm btn--danger"
-          type="button"
-          @click="deleteProject"
-        >
-          <Trash2 :size="14" />
-          删除
-        </button>
-      </template>
-    </BackHeader>
-
     <div
       v-if="!project"
       class="empty"
@@ -159,13 +150,34 @@ onMounted(async () => {
                 <div class="caption">
                   目标产物
                 </div>
-                <h2 style="margin: 0">
+                <h2 class="target-card__name">
                   {{ project.targetName || project.name }}
                 </h2>
               </div>
-              <span class="chip chip--primary">
-                {{ project.status === 'active' ? '进行中' : project.status }}
-              </span>
+              <div class="row">
+                <button
+                  class="btn btn--ghost btn--sm"
+                  type="button"
+                  :aria-label="project.favorite ? '取消收藏' : '收藏'"
+                  @click="toggleFavorite"
+                >
+                  <Star
+                    :size="16"
+                    :fill="project.favorite ? 'currentColor' : 'none'"
+                  />
+                </button>
+                <button
+                  class="btn btn--ghost btn--sm btn--danger"
+                  type="button"
+                  aria-label="删除项目"
+                  @click="deleteProject"
+                >
+                  <Trash2 :size="16" />
+                </button>
+                <span class="chip chip--primary">
+                  {{ statusLabels[project.status] || project.status }}
+                </span>
+              </div>
             </div>
 
             <template v-if="!editing">
@@ -184,7 +196,7 @@ onMounted(async () => {
                     {{ copied === 'smiles' ? '已复制' : '复制 SMILES' }}
                   </button>
                 </div>
-                <div class="mono muted">
+                <div class="mono muted smiles-box">
                   {{ project.targetSmiles }}
                 </div>
               </div>
@@ -279,9 +291,11 @@ onMounted(async () => {
       </article>
 
       <div class="row row--between">
-        <h2 style="margin: 0; font-size: var(--rs-font-title)">
-          路线列表
-        </h2>
+        <div>
+          <h2 class="section-title">
+            合成路线 ({{ routes.length }})
+          </h2>
+        </div>
         <button
           class="btn btn--primary btn--sm"
           type="button"
@@ -296,7 +310,15 @@ onMounted(async () => {
         v-if="routes.length === 0"
         class="empty"
       >
-        还没有路线；可以新建手动路线，或进入路线后使用「AI 单步分析」
+        <div>还没有合成路线</div>
+        <button
+          class="btn btn--primary btn--sm"
+          type="button"
+          @click="showCreate = true"
+        >
+          <Plus :size="14" />
+          创建第一条路线
+        </button>
       </div>
       <div
         v-else
@@ -311,22 +333,27 @@ onMounted(async () => {
         >
           <div
             class="stack"
-            style="gap: 4px; text-align: left"
+            style="gap: 6px; text-align: left; min-width: 0"
           >
             <div class="row row--wrap">
               <strong>{{ item.name }}</strong>
-              <span class="chip">{{ item.creationMode }}</span>
+              <span class="chip chip--primary">{{ modeLabels[item.creationMode] || item.creationMode }}</span>
             </div>
             <span
               v-if="item.description"
               class="caption"
             >{{ item.description }}</span>
-            <span class="caption">
-              {{ stepCount(item.id) }} 个步骤 · {{ experimentCount(item.id) }} 条实验 · 更新于
-              {{ new Date(item.updatedAt).toLocaleString() }}
-            </span>
+            <div class="row row--wrap">
+              <span class="chip">{{ stepCount(item.id) }} 个步骤</span>
+              <span class="chip">{{ experimentCount(item.id) }} 条实验</span>
+              <span class="caption">更新于 {{ new Date(item.updatedAt).toLocaleString() }}</span>
+            </div>
           </div>
-          <span class="caption">打开 →</span>
+          <ChevronRight
+            :size="18"
+            class="muted"
+            style="flex-shrink: 0"
+          />
         </button>
       </div>
     </template>
@@ -343,7 +370,7 @@ onMounted(async () => {
 <style scoped>
 .target-card {
   display: flex;
-  gap: 16px;
+  gap: 18px;
   align-items: stretch;
 }
 
@@ -354,6 +381,25 @@ onMounted(async () => {
 
 .target-card__structure :deep(.structure-preview) {
   height: 100%;
+}
+
+.target-card__name {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.smiles-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--rs-surface-2);
+  border: 1px solid var(--rs-border);
+}
+
+.section-title {
+  margin: 0;
+  font-size: var(--rs-font-title);
+  font-weight: 600;
 }
 
 @media (max-width: 640px) {

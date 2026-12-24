@@ -143,15 +143,6 @@ onMounted(async () => {
 
 <template>
   <section class="page">
-    <header>
-      <h1 style="margin: 0; font-size: var(--rs-font-heading)">
-        我的
-      </h1>
-      <div class="caption">
-        本地优先 · 云端仅做备份
-      </div>
-    </header>
-
     <LoginCard />
 
     <article class="glass-card stack">
@@ -299,7 +290,7 @@ onMounted(async () => {
       >
         账号沿用 CoreFlow OAuth 2.1；LLM 分析需登录并连接服务器。普通用户 2 个任务，会员 50 个。
       </p>
-      <div class="row">
+      <div class="row row--wrap">
         <button
           class="btn"
           type="button"
@@ -308,6 +299,15 @@ onMounted(async () => {
           <RefreshCw :size="16" />
           检查服务端
         </button>
+        <span
+          v-if="serverStatus === 'ok'"
+          class="chip chip--success"
+        >在线</span>
+        <span
+          v-else-if="serverStatus === 'offline'"
+          class="chip"
+          style="color: var(--rs-danger)"
+        >离线</span>
         <span class="caption">{{ serverMessage }}</span>
       </div>
     </article>

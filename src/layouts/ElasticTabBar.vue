@@ -104,7 +104,7 @@ onUnmounted(() => {
         <component
           :is="item.icon"
           :size="20"
-          :stroke-width="modelValue === item.value ? 2 : 1.5"
+          :stroke-width="modelValue === item.value ? 2 : 1.6"
         />
         <span class="elastic-tab__label">{{ item.label }}</span>
       </button>
@@ -114,9 +114,16 @@ onUnmounted(() => {
 
 <style scoped>
 .elastic-bar {
-  width: 100%;
-  padding: 6px;
+  width: min(360px, calc(100vw - 32px));
+  height: 58px;
+  padding: 5px;
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  pointer-events: auto;
 }
 
 .elastic-bar__track {
@@ -124,18 +131,17 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: stretch;
-  height: 54px;
+  height: 46px;
   border-radius: 999px;
 }
 
 .elastic-bar__pill {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
+  top: 0;
+  bottom: 0;
   left: 0;
   border-radius: 999px;
-  background: var(--rs-primary-soft);
-  border: 1px solid var(--rs-border);
+  background: var(--accent-soft);
   opacity: 1;
   pointer-events: none;
   will-change: transform, width;
@@ -143,13 +149,13 @@ onUnmounted(() => {
 
 .elastic-bar__pill.is-ready {
   transition:
-    transform 460ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    width 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    width 360ms cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 
 .elastic-bar__pill.is-moving {
-  background: var(--rs-primary-soft);
-  animation: elastic-tab-stretch 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  background: var(--accent-soft);
+  animation: elastic-tab-stretch 420ms cubic-bezier(0.34, 1.4, 0.64, 1);
   transform-origin: center;
 }
 
@@ -158,10 +164,10 @@ onUnmounted(() => {
     scale: 1 1;
   }
   38% {
-    scale: 1.14 1;
+    scale: 1.12 1;
   }
   72% {
-    scale: 0.96 1;
+    scale: 0.97 1;
   }
   100% {
     scale: 1 1;
@@ -180,11 +186,11 @@ onUnmounted(() => {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--rs-muted);
+  color: var(--text-muted);
   cursor: pointer;
   transition:
     color 180ms ease-out,
-    transform 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 
 .elastic-tab:active {
@@ -192,12 +198,12 @@ onUnmounted(() => {
 }
 
 .elastic-tab.is-active {
-  color: var(--rs-primary);
+  color: var(--accent);
 }
 
 .elastic-tab__label {
-  font-size: 11px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 1.2;
   font-weight: 500;
 }
 
