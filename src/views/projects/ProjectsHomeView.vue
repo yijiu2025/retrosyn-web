@@ -166,7 +166,7 @@ onMounted(async () => {
         </div>
         <div class="project-card__body">
           <div class="row row--between">
-            <strong class="project-card__title">{{ project.targetName || project.name }}</strong>
+            <strong class="project-card__title">{{ project.name || project.targetName }}</strong>
             <button
               class="fav-btn"
               :class="{ 'is-fav': project.favorite }"
@@ -438,13 +438,21 @@ onMounted(async () => {
 }
 
 .project-card__preview {
-  width: 112px;
+  width: 88px;
+  height: 64px;
   flex-shrink: 0;
 }
 
 .project-card__preview :deep(.structure-preview) {
+  width: 100%;
   height: 100%;
-  min-height: 96px;
+  min-height: 0;
+  padding: 2px;
+  border-radius: 12px;
+}
+
+.project-card__preview :deep(.structure-preview__img) {
+  max-height: 56px;
 }
 
 .project-card__body {
@@ -503,13 +511,4 @@ onMounted(async () => {
   }
 }
 
-@media (max-width: 480px) {
-  .project-card {
-    flex-direction: column;
-  }
-
-  .project-card__preview {
-    width: 100%;
-  }
-}
 </style>
