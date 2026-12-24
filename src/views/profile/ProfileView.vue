@@ -136,6 +136,20 @@ async function checkServer(): Promise<void> {
   }
 }
 
+async function loadDemo(): Promise<void> {
+  message.value = '';
+  error.value = '';
+  await store.seedDemo();
+  message.value = '已载入预览数据';
+}
+
+async function clearDemo(): Promise<void> {
+  message.value = '';
+  error.value = '';
+  await store.clearDemo();
+  message.value = '已清除演示数据';
+}
+
 onMounted(async () => {
   await store.init();
 });
@@ -157,6 +171,20 @@ onMounted(async () => {
         <span class="chip">{{ store.notes.length }} 篇笔记</span>
       </div>
       <div class="row row--wrap">
+        <button
+          class="btn btn--primary"
+          type="button"
+          @click="loadDemo"
+        >
+          载入预览数据
+        </button>
+        <button
+          class="btn"
+          type="button"
+          @click="clearDemo"
+        >
+          清除演示数据
+        </button>
         <button
           class="btn"
           type="button"

@@ -97,18 +97,18 @@ watch(
 );
 
 watch(
-  () => route.query.new,
-  val => {
+  () => route.query.demo,
+  async val => {
     if (val === '1') {
-      showCreate.value = true;
+      await store.seedDemo();
       void router.replace({ name: 'projects' });
     }
   },
   { immediate: true }
 );
 
-onMounted(() => {
-  void store.init();
+onMounted(async () => {
+  await store.init();
 });
 </script>
 
@@ -134,7 +134,15 @@ onMounted(() => {
       v-if="filtered.length === 0"
       class="empty"
     >
-      {{ filter === 'all' ? '还没有合成项目' : '当前筛选下没有匹配的项目' }}
+      <div>{{ filter === 'all' ? '还没有合成项目' : '当前筛选下没有匹配的项目' }}</div>
+      <button
+        v-if="filter === 'all'"
+        class="btn btn--primary btn--sm"
+        type="button"
+        @click="store.seedDemo()"
+      >
+        载入预览数据
+      </button>
     </div>
 
     <div

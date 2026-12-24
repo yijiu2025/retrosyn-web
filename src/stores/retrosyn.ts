@@ -18,6 +18,7 @@ import type {
   Step,
   StepConditions
 } from '@/local/types';
+import { buildDemoData } from '@/local/demo';
 
 interface ProjectPayload {
   name: string;
@@ -279,6 +280,42 @@ const useRetrosynStore = defineStore('retrosyn', {
       this.experiments = experiments;
       this.notes = notes;
       this.analyses = analyses;
+    },
+    async seedDemo(): Promise<void> {
+      await this.init();
+      await this.clearDemo();
+      const demo = buildDemoData();
+      await Promise.all([
+        ...demo.projects.map(item => putItem(STORES.projects, item)),
+        ...demo.routes.map(item => putItem(STORES.routes, item)),
+        ...demo.steps.map(item => putItem(STORES.steps, item)),
+        ...demo.experiments.map(item => putItem(STORES.experiments, item)),
+        ...demo.notes.map(item => putItem(STORES.notes, item)),
+        ...demo.analyses.map(item => putItem(STORES.analyses, item))
+      ]);
+      this.projects = [...demo.projects, ...this.projects];
+      this.routes = [...demo.routes, ...this.routes];
+      this.steps = [...demo.steps, ...this.steps];
+      this.experiments = [...demo.experiments, ...this.experiments];
+      this.notes = [...demo.notes, ...this.notes];
+      this.analyses = [...demo.analyses, ...this.analyses];
+    },
+    async clearDemo(): Promise<void> {
+      await this.init();
+      const clean = async <T extends { id: string }>(
+        storeName: (typeof STORES)[keyof typeof STORES],
+        items: T[]
+      ): Promise<T[]> => {
+        const demoItems = items.filter(item => item.id.startsWith('demo-'));
+        for (const item of demoItems) await deleteItem(storeName, item.id);
+        return items.filter(item => !item.id.startsWith('demo-'));
+      };
+      this.projects = await clean(STORES.projects, this.projects);
+      this.routes = await clean(STORES.routes, this.routes);
+      this.steps = await clean(STORES.steps, this.steps);
+      this.experiments = await clean(STORES.experiments, this.experiments);
+      this.notes = await clean(STORES.notes, this.notes);
+      this.analyses = await clean(STORES.analyses, this.analyses);
     }
   }
 });
