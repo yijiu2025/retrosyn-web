@@ -323,7 +323,6 @@ onMounted(async () => {
 .filter-drawer-shell {
   position: relative;
   width: 100%;
-  max-width: 412px;
   height: 100%;
   overflow: hidden;
 }
@@ -508,6 +507,12 @@ onMounted(async () => {
 @media (min-width: 720px) {
   .project-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1120px) {
+  .project-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

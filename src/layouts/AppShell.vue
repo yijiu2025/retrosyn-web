@@ -426,9 +426,6 @@ onMounted(() => {
 
 <style scoped>
 .app-shell {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   width: 100%;
   height: 100dvh;
   background: var(--bg);
@@ -439,8 +436,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: 100%;
-  max-width: 412px;
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg);
 }
@@ -454,7 +450,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--safe-top) 16px 12px;
+  gap: 12px;
+  padding: var(--safe-top) max(16px, calc((100% - 1120px) / 2 + 16px)) 12px;
   border-bottom: 1px solid transparent;
   background: var(--glass);
   backdrop-filter: blur(22px) saturate(160%);
@@ -532,7 +529,7 @@ onMounted(() => {
 .dropdown-menu {
   position: absolute;
   top: calc(var(--safe-top) + 52px);
-  right: 16px;
+  right: max(16px, calc((100% - 1120px) / 2 + 16px));
   z-index: 60;
   width: 224px;
   padding: 6px;
@@ -586,7 +583,8 @@ onMounted(() => {
   flex: 1;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: calc(var(--safe-top) + 64px) 16px calc(var(--safe-bottom) + 92px);
+  padding: calc(var(--safe-top) + 64px) max(16px, calc((100% - 1120px) / 2 + 16px))
+    calc(var(--safe-bottom) + 92px);
   scroll-behavior: smooth;
 }
 
@@ -660,28 +658,15 @@ onMounted(() => {
   font-weight: 600;
 }
 
-@media (min-width: 500px) {
-  .app-shell {
-    background:
-      radial-gradient(circle at 20% 10%, rgba(37, 99, 235, 0.06), transparent 45%),
-      var(--bg);
-  }
-
-  .phone-frame {
-    height: min(860px, calc(100dvh - 32px));
-    border: 1px solid var(--border-strong);
-    border-radius: 32px;
-    box-shadow: var(--shadow-md);
-  }
-}
-
 @media (orientation: landscape) and (max-height: 560px) {
-  .phone-frame {
-    max-width: none;
-    border-radius: 0;
-    border: 0;
-    box-shadow: none;
-    height: 100dvh;
+  .topbar {
+    padding-top: max(env(safe-area-inset-top, 0px), 8px);
+    padding-bottom: 6px;
+  }
+
+  .scroll-area {
+    padding-top: calc(max(env(safe-area-inset-top, 0px), 8px) + 54px);
+    padding-bottom: calc(var(--safe-bottom) + 76px);
   }
 }
 </style>

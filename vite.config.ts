@@ -7,8 +7,8 @@ const devApiTarget = process.env.DEV_API_TARGET || 'http://127.0.0.1:3100';
 const apiProxy = {
   target: devApiTarget,
   changeOrigin: true,
-  configure(proxy: { on: (event: string, handler: (req: { setHeader: (k: string, v: string) => void }) => void) => void }) {
-    proxy.on('proxyReq', proxyReq => {
+  configure(proxy: any) {
+    proxy.on('proxyReq', (proxyReq: any) => {
       proxyReq.setHeader('origin', new URL(devApiTarget).origin);
     });
   }
