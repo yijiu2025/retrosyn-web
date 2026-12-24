@@ -45,6 +45,65 @@ const submitError = ref('');
 const editorRef = ref<InstanceType<typeof StructureEditor> | null>(null);
 const drawError = ref('');
 const drawMounted = ref(false);
+const drawFullscreen = ref(false);
+
+async function enterLandscapeFullscreen(): Promise<void> {
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    }
+  } catch {
+    // 不支持全屏 API 时使用 CSS 全屏覆盖层
+  }
+  try {
+    const orientation = screen.orientation as unknown as {
+      lock?: (value: string) => Promise<void>;
+    };
+    if (orientation?.lock) await orientation.lock('landscape');
+  } catch {
+    // 浏览器/设备拒绝横屏锁定则保持当前方向
+  }
+}
+
+async function exitLandscapeFullscreen(): Promise<void> {
+  try {
+    const orientation = screen.orientation as unknown as { unlock?: () => void };
+    orientation?.unlock?.();
+  } catch {
+    // 忽略解锁失败
+  }
+  try {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      await document.exitFullscreen();
+    }
+  } catch {
+    // 忽略退出全屏失败
+  }
+}
+
+async function openDrawFullscreen(): Promise<void> {
+  mode.value = 'draw';
+  drawMounted.value = true;
+  drawFullscreen.value = true;
+  drawError.value = '';
+  await enterLandscapeFullscreen();
+}
+
+function selectMode(key: InputMode): void {
+  if (key === 'draw') {
+    void openDrawFullscreen();
+    return;
+  }
+  mode.value = key;
+}
+
+async function closeDrawFullscreen(backToSmiles = false): Promise<void> {
+  drawFullscreen.value = false;
+  drawMounted.value = false;
+  drawError.value = '';
+  if (backToSmiles) mode.value = 'smiles';
+  await exitLandscapeFullscreen();
+}
 
 const cameraInput = ref<HTMLInputElement | null>(null);
 const photoPreview = ref('');
@@ -77,6 +136,10 @@ function resetForm(): void {
   submitError.value = '';
   drawError.value = '';
   drawMounted.value = false;
+  if (drawFullscreen.value) {
+    drawFullscreen.value = false;
+    void exitLandscapeFullscreen();
+  }
   photoPreview.value = '';
   ocrError.value = '';
   ocrText.value = '';
@@ -149,7 +212,9 @@ async function confirmDraw(): Promise<void> {
       return;
     }
     targetSmiles.value = smiles;
-    await parseAndPreview(smiles);
+    const ok = await parseAndPreview(smiles);
+    if (!ok) return;
+    await closeDrawFullscreen(false);
   } catch (err) {
     drawError.value = err instanceof Error ? err.message : '读取结构失败';
   }
@@ -299,7 +364,7 @@ async function createProject(): Promise<void> {
               class="tabs__item row"
               :class="{ 'is-active': mode === item.key }"
               type="button"
-              @click="mode = item.key"
+              @click="selectMode(item.key)"
             >
               <component
                 :is="item.icon"
@@ -340,26 +405,33 @@ async function createProject(): Promise<void> {
         </div>
 
         <div
-          v-if="drawMounted"
-          v-show="mode === 'draw'"
+          v-if="mode === 'draw'"
           class="stack"
         >
-          <StructureEditor ref="editorRef" />
-          <div class="row row--wrap">
-            <button
-              class="btn btn--primary"
-              type="button"
-              :disabled="parsing"
-              @click="confirmDraw"
+          <div class="draw-entry">
+            <PenLine
+              :size="20"
+              class="muted"
+            />
+            <div
+              class="stack-sm"
+              style="gap: 2px; flex: 1"
             >
-              <Check :size="14" />
-              确认结构并解析
+              <strong class="t-14 fw-600">全屏结构式画板</strong>
+              <span class="t-12 muted">进入后自动尝试全屏与横屏，使用 Ketcher 编辑</span>
+            </div>
+            <button
+              class="btn btn--primary btn--sm"
+              type="button"
+              @click="openDrawFullscreen"
+            >
+              打开
             </button>
-            <span
-              v-if="drawError"
-              class="error-text"
-            >{{ drawError }}</span>
           </div>
+          <span
+            v-if="drawError"
+            class="error-text"
+          >{{ drawError }}</span>
         </div>
 
         <div
@@ -559,10 +631,106 @@ async function createProject(): Promise<void> {
         </button>
       </footer>
     </section>
+
+    <Teleport to="body">
+      <div
+        v-if="drawFullscreen"
+        class="structure-fullscreen"
+      >
+        <header class="structure-fullscreen__bar">
+          <button
+            class="btn btn--ghost btn--sm"
+            type="button"
+            @click="closeDrawFullscreen(true)"
+          >
+            <X :size="16" />
+            取消
+          </button>
+          <strong class="t-16 fw-600">画结构式</strong>
+          <button
+            class="btn btn--primary btn--sm"
+            type="button"
+            :disabled="parsing"
+            @click="confirmDraw"
+          >
+            <Check :size="16" />
+            {{ parsing ? '解析中…' : '完成' }}
+          </button>
+        </header>
+        <div class="structure-fullscreen__body">
+          <StructureEditor
+            v-if="drawMounted"
+            ref="editorRef"
+            fullscreen
+          />
+        </div>
+        <div
+          v-if="drawError"
+          class="structure-fullscreen__error"
+        >
+          {{ drawError }}
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <style scoped>
+.draw-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-subtle);
+}
+
+.structure-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+.structure-fullscreen__bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.structure-fullscreen__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 8px;
+}
+
+.structure-fullscreen__error {
+  flex-shrink: 0;
+  padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 8px);
+  color: var(--danger);
+  font-size: 12px;
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .structure-fullscreen__bar {
+    padding: 4px 16px;
+  }
+
+  .structure-fullscreen__body {
+    padding: 4px;
+  }
+}
+
 .sheet-backdrop {
   position: fixed;
   inset: 0;

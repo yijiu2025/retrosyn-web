@@ -114,15 +114,15 @@ onUnmounted(() => {
 
 <style scoped>
 .elastic-bar {
-  width: min(360px, calc(100vw - 32px));
-  height: 58px;
-  padding: 5px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--glass-strong);
-  box-shadow: var(--shadow-md);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  width: 100%;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   pointer-events: auto;
 }
 
@@ -131,16 +131,16 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: stretch;
-  height: 46px;
-  border-radius: 999px;
+  height: 48px;
+  border-radius: 0;
 }
 
 .elastic-bar__pill {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: 4px;
+  bottom: 4px;
   left: 0;
-  border-radius: 999px;
+  border-radius: 12px;
   background: var(--accent-soft);
   opacity: 1;
   pointer-events: none;
@@ -182,9 +182,9 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 0;
+  padding: 0 6px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 12px;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;

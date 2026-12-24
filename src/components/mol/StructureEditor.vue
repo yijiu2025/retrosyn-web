@@ -9,6 +9,8 @@ import { LoaderCircle, RotateCcw } from '@lucide/vue';
 import type { Ketcher } from 'ketcher-core';
 import type { Root } from 'react-dom/client';
 
+defineProps<{ fullscreen?: boolean }>();
+
 const host = ref<HTMLDivElement | null>(null);
 const status = ref<'loading' | 'ready' | 'error'>('loading');
 const errMsg = ref('');
@@ -131,7 +133,10 @@ defineExpose({ getMolfile, getSmiles, setMolecule, clear, isEmpty });
 </script>
 
 <template>
-  <div class="ked">
+  <div
+    class="ked"
+    :class="{ 'ked--fullscreen': fullscreen }"
+  >
     <div
       ref="host"
       class="ked__host"
@@ -171,6 +176,13 @@ defineExpose({ getMolfile, getSmiles, setMolecule, clear, isEmpty });
   position: relative;
 }
 
+.ked--fullscreen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .ked__host {
   height: clamp(400px, 54vh, 600px);
   min-height: 320px;
@@ -178,6 +190,19 @@ defineExpose({ getMolfile, getSmiles, setMolecule, clear, isEmpty });
   border: 1px solid var(--rs-border);
   border-radius: var(--rs-radius-sm);
   background: #ffffff;
+}
+
+.ked--fullscreen .ked__host {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.ked--fullscreen .ked__mask {
+  border: 0;
+  border-radius: 0;
 }
 
 .ked__mask {

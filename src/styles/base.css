@@ -2,9 +2,9 @@
    Design Tokens & Theme（对齐 retrosyn_mobile_app_prototype）
    ========================= */
 :root {
-  --bg: #f6f7f9;
+  --bg: #f4f5f7;
   --surface: #ffffff;
-  --surface-subtle: #eef0f4;
+  --surface-subtle: #f1f2f5;
   --surface-hover: #e5e8ee;
   --glass: rgba(246, 247, 249, 0.78);
   --glass-strong: rgba(255, 255, 255, 0.86);
@@ -69,8 +69,8 @@
 [data-theme='dark'],
 .dark {
   --bg: #0b0e14;
-  --surface: #131722;
-  --surface-subtle: #1b2130;
+  --surface: #12151d;
+  --surface-subtle: #1a1f2b;
   --surface-hover: #242c40;
   --glass: rgba(11, 14, 20, 0.78);
   --glass-strong: rgba(19, 23, 34, 0.86);
@@ -243,7 +243,7 @@ body::-webkit-scrollbar,
 .card {
   padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
@@ -255,7 +255,7 @@ body::-webkit-scrollbar,
   width: 100%;
   padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   color: var(--text);

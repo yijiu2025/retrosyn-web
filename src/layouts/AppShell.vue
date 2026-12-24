@@ -4,6 +4,7 @@ import { RouterView, useRoute, useRouter } from 'vue-router';
 import {
   ArrowLeft,
   Bell,
+  FlaskConical,
   FolderKanban,
   Moon,
   MoreHorizontal,
@@ -26,6 +27,11 @@ const activeTab = ref(String(route.meta.tab || 'projects'));
 const moreOpen = ref(false);
 const scrolled = ref(false);
 const scrollRef = ref<HTMLElement | null>(null);
+const transitionName = ref('');
+let touchStartX = 0;
+let touchStartY = 0;
+let touchTracking = false;
+let touchAxis: 'x' | 'y' | null = null;
 
 const tabs = [
   { name: 'projects', label: '项目', icon: FolderKanban },
@@ -37,11 +43,6 @@ const tabs = [
 const tabItems = tabs.map(tab => ({ value: tab.name, label: tab.label, icon: tab.icon }));
 const tabOrder = tabs.map(tab => tab.name);
 const isRootTab = computed(() => ['projects', 'notes', 'tools', 'me'].includes(String(route.name)));
-const transitionName = ref('');
-let touchStartX = 0;
-let touchStartY = 0;
-let touchTracking = false;
-let touchAxis: 'x' | 'y' | null = null;
 
 const titleMap: Record<string, string> = {
   projects: '项目',
@@ -224,161 +225,214 @@ onMounted(() => {
 <template>
   <div class="app-shell">
     <div class="phone-frame">
-      <header
-        class="topbar"
-        :class="{ scrolled }"
-      >
-        <div class="topbar-left">
-          <template v-if="isRootTab">
-            <div class="t-22 fw-600 topbar-title">
-              {{ pageTitle }}
-            </div>
-          </template>
-          <template v-else>
+      <aside class="side-nav">
+        <div class="side-nav__brand">
+          <span class="side-nav__mark">
+            <FlaskConical
+              :size="18"
+              :stroke-width="2"
+            />
+          </span>
+          <div
+            class="stack-sm"
+            style="gap: 0"
+          >
+            <strong>RetroSyn</strong>
+            <span class="t-12 muted">有机合成工作台</span>
+          </div>
+        </div>
+        <nav
+          class="side-nav__menu"
+          aria-label="桌面主导航"
+        >
+          <button
+            v-for="tab in tabs"
+            :key="tab.name"
+            class="side-nav__item"
+            :class="{ 'is-active': activeTab === tab.name }"
+            type="button"
+            @click="selectTab(tab.name)"
+          >
+            <component
+              :is="tab.icon"
+              :size="19"
+              :stroke-width="activeTab === tab.name ? 2 : 1.6"
+            />
+            <span>{{ tab.label }}</span>
+          </button>
+        </nav>
+        <div class="side-nav__spacer" />
+        <button
+          class="side-nav__item"
+          type="button"
+          @click="toggleTheme"
+        >
+          <component
+            :is="theme === 'dark' ? Sun : Moon"
+            :size="18"
+            :stroke-width="1.6"
+          />
+          <span>{{ theme === 'dark' ? '浅色模式' : '深色模式' }}</span>
+        </button>
+      </aside>
+
+      <div class="frame-main">
+        <header
+          class="topbar"
+          :class="{ scrolled }"
+        >
+          <div class="topbar-left">
+            <template v-if="isRootTab">
+              <div class="topbar-title">
+                {{ pageTitle }}
+              </div>
+            </template>
+            <template v-else>
+              <button
+                class="icon-btn"
+                type="button"
+                aria-label="返回"
+                @click="goBack"
+              >
+                <ArrowLeft
+                  :size="20"
+                  :stroke-width="1.8"
+                />
+              </button>
+              <div class="topbar-title topbar-title--sub">
+                {{ pageTitle }}
+              </div>
+            </template>
+          </div>
+
+          <div class="topbar-actions">
             <button
-              class="icon-btn glass-circle"
+              class="icon-btn"
+              :class="{ 'is-active': route.name === 'search' }"
               type="button"
-              aria-label="返回"
-              @click="goBack"
+              aria-label="搜索"
+              @click="go('search')"
             >
-              <ArrowLeft
+              <Search
                 :size="20"
                 :stroke-width="1.6"
               />
             </button>
-            <div class="t-16 fw-600 topbar-title">
-              {{ pageTitle }}
-            </div>
-          </template>
-        </div>
+            <button
+              class="icon-btn icon-btn--primary"
+              type="button"
+              :aria-label="plusLabel"
+              @click="onPlus"
+            >
+              <Plus
+                :size="20"
+                :stroke-width="1.8"
+              />
+            </button>
+            <button
+              class="icon-btn"
+              :class="{ 'is-active': moreOpen }"
+              type="button"
+              aria-label="更多"
+              :aria-expanded="moreOpen"
+              @click="moreOpen = !moreOpen"
+            >
+              <MoreHorizontal
+                :size="20"
+                :stroke-width="1.6"
+              />
+            </button>
+          </div>
+        </header>
 
-        <div class="topbar-actions">
-          <button
-            class="icon-btn"
-            :class="{ 'is-active': route.name === 'search' }"
-            type="button"
-            aria-label="搜索"
-            @click="go('search')"
-          >
-            <Search
-              :size="20"
-              :stroke-width="1.6"
-            />
-          </button>
-          <button
-            class="icon-btn"
-            type="button"
-            :aria-label="plusLabel"
-            @click="onPlus"
-          >
-            <Plus
-              :size="20"
-              :stroke-width="1.6"
-            />
-          </button>
-          <button
-            class="icon-btn"
-            :class="{ 'is-active': moreOpen }"
-            type="button"
-            aria-label="更多"
-            :aria-expanded="moreOpen"
-            @click="moreOpen = !moreOpen"
-          >
-            <MoreHorizontal
-              :size="20"
-              :stroke-width="1.6"
-            />
-          </button>
-        </div>
-      </header>
-
-      <div
-        v-if="moreOpen"
-        class="dropdown-backdrop"
-        @click="moreOpen = false"
-      />
-      <div
-        class="dropdown-menu"
-        :class="{ open: moreOpen }"
-        role="menu"
-      >
-        <button
-          class="dropdown-item"
-          type="button"
-          role="menuitem"
-          @click="go('messages')"
-        >
-          <span class="dropdown-item-left">
-            <Bell
-              :size="16"
-              :stroke-width="1.6"
-            />
-            <span>消息中心</span>
-          </span>
-        </button>
-        <button
-          class="dropdown-item"
-          type="button"
-          role="menuitem"
-          @click="toggleTheme(); moreOpen = false"
-        >
-          <span class="dropdown-item-left">
-            <component
-              :is="theme === 'light' ? Moon : Sun"
-              :size="16"
-              :stroke-width="1.6"
-            />
-            <span>{{ theme === 'light' ? '切换深色模式' : '切换浅色模式' }}</span>
-          </span>
-        </button>
-        <button
-          class="dropdown-item"
-          type="button"
-          role="menuitem"
-          @click="go('me')"
-        >
-          <span class="dropdown-item-left">
-            <UserRound
-              :size="16"
-              :stroke-width="1.6"
-            />
-            <span>我的与设置</span>
-          </span>
-        </button>
-      </div>
-
-      <main
-        ref="scrollRef"
-        class="scroll-area"
-        @scroll.passive="onScroll"
-        @touchstart.passive="onTouchStart"
-        @touchmove="onTouchMove"
-        @touchend="onTouchEnd"
-        @touchcancel="onTouchEnd"
-      >
-        <div class="page-viewport">
-          <RouterView v-slot="{ Component, route: currentRoute }">
-            <Transition :name="transitionName">
-              <KeepAlive :include="['ProjectsHomeView', 'NotesListView', 'ToolsHomeView', 'ProfileView']">
-                <component
-                  :is="Component"
-                  :key="currentRoute.name"
-                />
-              </KeepAlive>
-            </Transition>
-          </RouterView>
-        </div>
-      </main>
-
-      <div
-        class="bottom-nav-wrap"
-        :class="{ hidden: !isRootTab }"
-      >
-        <ElasticTabBar
-          :model-value="activeTab"
-          :items="tabItems"
-          @update:model-value="selectTab"
+        <div
+          v-if="moreOpen"
+          class="dropdown-backdrop"
+          @click="moreOpen = false"
         />
+        <div
+          class="dropdown-menu"
+          :class="{ open: moreOpen }"
+          role="menu"
+        >
+          <button
+            class="dropdown-item"
+            type="button"
+            role="menuitem"
+            @click="go('messages')"
+          >
+            <span class="dropdown-item-left">
+              <Bell
+                :size="16"
+                :stroke-width="1.6"
+              />
+              <span>消息中心</span>
+            </span>
+          </button>
+          <button
+            class="dropdown-item"
+            type="button"
+            role="menuitem"
+            @click="toggleTheme(); moreOpen = false"
+          >
+            <span class="dropdown-item-left">
+              <component
+                :is="theme === 'light' ? Moon : Sun"
+                :size="16"
+                :stroke-width="1.6"
+              />
+              <span>{{ theme === 'light' ? '切换深色模式' : '切换浅色模式' }}</span>
+            </span>
+          </button>
+          <button
+            class="dropdown-item"
+            type="button"
+            role="menuitem"
+            @click="go('me')"
+          >
+            <span class="dropdown-item-left">
+              <UserRound
+                :size="16"
+                :stroke-width="1.6"
+              />
+              <span>我的与设置</span>
+            </span>
+          </button>
+        </div>
+
+        <main
+          ref="scrollRef"
+          class="scroll-area"
+          @scroll.passive="onScroll"
+          @touchstart.passive="onTouchStart"
+          @touchmove="onTouchMove"
+          @touchend="onTouchEnd"
+          @touchcancel="onTouchEnd"
+        >
+          <div class="page-viewport">
+            <RouterView v-slot="{ Component, route: currentRoute }">
+              <Transition :name="transitionName">
+                <KeepAlive :include="['ProjectsHomeView', 'NotesListView', 'ToolsHomeView', 'ProfileView']">
+                  <component
+                    :is="Component"
+                    :key="currentRoute.name"
+                  />
+                </KeepAlive>
+              </Transition>
+            </RouterView>
+          </div>
+        </main>
+
+        <div
+          class="bottom-nav-wrap"
+          :class="{ hidden: !isRootTab }"
+        >
+          <ElasticTabBar
+            :model-value="activeTab"
+            :items="tabItems"
+            @update:model-value="selectTab"
+          />
+        </div>
       </div>
     </div>
   </div>
@@ -397,12 +451,23 @@ onMounted(() => {
 .phone-frame {
   position: relative;
   display: flex;
-  flex-direction: column;
   width: 100%;
-  height: 100%;
-  max-width: 412px;
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg);
+}
+
+.side-nav {
+  display: none;
+}
+
+.frame-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
 }
 
 .topbar {
@@ -414,14 +479,11 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--safe-top) 16px 12px;
+  gap: 12px;
+  padding: calc(var(--safe-top) + 8px) 16px 10px;
   border-bottom: 1px solid transparent;
-  background: var(--glass);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  transition:
-    border-color 0.2s ease,
-    background-color 0.2s ease;
+  background: var(--bg);
+  transition: border-color 0.2s ease;
 }
 
 .topbar.scrolled {
@@ -431,21 +493,31 @@ onMounted(() => {
 .topbar-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
 .topbar-title {
   overflow: hidden;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.topbar-title--sub {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .topbar-actions {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .icon-btn {
@@ -455,10 +527,11 @@ onMounted(() => {
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: transparent;
+  background: var(--surface);
   color: var(--text);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
   transition:
     background-color 0.15s ease,
@@ -475,13 +548,22 @@ onMounted(() => {
 }
 
 .icon-btn.is-active {
+  border-color: transparent;
+  background: var(--accent-soft);
   color: var(--accent);
+  box-shadow: none;
 }
 
-.icon-btn.glass-circle {
-  border-color: var(--border);
-  background: var(--glass-strong);
-  box-shadow: var(--shadow-sm);
+.icon-btn--primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+.icon-btn--primary:hover {
+  background: var(--accent);
+  filter: brightness(1.05);
 }
 
 .dropdown-backdrop {
@@ -492,17 +574,15 @@ onMounted(() => {
 
 .dropdown-menu {
   position: absolute;
-  top: calc(var(--safe-top) + 52px);
+  top: calc(var(--safe-top) + 58px);
   right: 16px;
   z-index: 60;
   width: 224px;
   padding: 6px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: 16px;
-  background: var(--glass-strong);
+  background: var(--surface);
   box-shadow: var(--shadow-md);
-  backdrop-filter: blur(24px) saturate(170%);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
   opacity: 0;
   transform: translateY(-6px) scale(0.97);
   pointer-events: none;
@@ -530,7 +610,6 @@ onMounted(() => {
   color: var(--text);
   font-size: 14px;
   cursor: pointer;
-  transition: background-color 0.12s ease;
 }
 
 .dropdown-item:hover {
@@ -547,19 +626,19 @@ onMounted(() => {
   flex: 1;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: calc(var(--safe-top) + 64px) 16px calc(var(--safe-bottom) + 92px);
+  padding: calc(var(--safe-top) + 64px) 16px calc(var(--safe-bottom) + 72px);
   scroll-behavior: smooth;
 }
 
 .bottom-nav-wrap {
   position: absolute;
   right: 0;
-  bottom: var(--safe-bottom);
+  bottom: 0;
   left: 0;
   z-index: 35;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
+  padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
   transition:
     transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 0.2s ease;
@@ -567,22 +646,134 @@ onMounted(() => {
 
 .bottom-nav-wrap.hidden {
   opacity: 0;
-  transform: translateY(20px);
+  transform: translateY(100%);
   pointer-events: none;
 }
 
-@media (min-width: 500px) {
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 1023px) {
+  .topbar {
+    padding: calc(env(safe-area-inset-top, 0px) + 6px) 20px 6px;
+  }
+
+  .topbar-title {
+    font-size: 18px;
+  }
+
+  .scroll-area {
+    padding: calc(env(safe-area-inset-top, 0px) + 54px) 20px calc(env(safe-area-inset-bottom, 0px) + 68px);
+  }
+
+  .bottom-nav-wrap {
+    padding-top: 2px;
+    padding-bottom: calc(2px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 1024px) {
   .app-shell {
-    background:
-      radial-gradient(circle at 20% 10%, rgba(37, 99, 235, 0.06), transparent 45%),
-      var(--bg);
+    background: var(--bg);
   }
 
   .phone-frame {
-    height: min(860px, calc(100dvh - 32px));
-    border: 1px solid var(--border-strong);
-    border-radius: 32px;
-    box-shadow: var(--shadow-md);
+    display: grid;
+    grid-template-columns: 224px minmax(0, 1fr);
+    max-width: 1440px;
+    margin: 0 auto;
+    border-right: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+  }
+
+  .side-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 24px 12px;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .side-nav__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px;
+  }
+
+  .side-nav__mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: var(--accent);
+    color: var(--accent-contrast);
+  }
+
+  .side-nav__menu {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .side-nav__item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .side-nav__item:hover {
+    background: var(--surface-subtle);
+    color: var(--text);
+  }
+
+  .side-nav__item.is-active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .side-nav__spacer {
+    flex: 1;
+  }
+
+  .topbar {
+    padding: 24px 32px 12px;
+  }
+
+  .topbar-title {
+    font-size: 26px;
+  }
+
+  .topbar-title--sub {
+    font-size: 18px;
+  }
+
+  .scroll-area {
+    padding: 88px 32px 40px;
+  }
+
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+
+  .bottom-nav-wrap {
+    display: none;
   }
 }
 </style>
