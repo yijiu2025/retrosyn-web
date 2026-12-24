@@ -54,7 +54,15 @@ const titleMap: Record<string, string> = {
   stepDetail: '步骤详情',
   experimentDetail: '实验详情',
   search: '全局搜索',
-  messages: '消息中心'
+  messages: '消息中心',
+  settingsServer: '服务器与同步',
+  settingsCompute: '推理服务',
+  settingsProvider: '我的算力节点',
+  settingsLlm: 'LLM 配置',
+  settingsAppearance: '外观与交互',
+  settingsNotifications: '通知',
+  settingsStorage: '存储与离线数据',
+  settingsAbout: '关于与帮助'
 };
 const pageTitle = computed(() => titleMap[String(route.name)] || 'RetroSyn');
 
@@ -214,6 +222,10 @@ onMounted(() => {
   let saved: string | null;
   try {
     saved = localStorage.getItem('retrosyn-theme');
+    document.documentElement.classList.toggle(
+      'reduce-motion',
+      localStorage.getItem('retrosyn-reduced-motion') === '1'
+    );
   } catch {
     saved = null;
   }

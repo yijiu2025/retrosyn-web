@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import {
   STORES,
+  clearStore,
   deleteItem,
   exportSnapshot,
   importSnapshot,
@@ -306,6 +307,16 @@ const useRetrosynStore = defineStore('retrosyn', {
       this.experiments = [...demo.experiments, ...this.experiments];
       this.notes = [...demo.notes, ...this.notes];
       this.analyses = [...demo.analyses, ...this.analyses];
+    },
+    async resetLocalData(): Promise<void> {
+      await this.init();
+      for (const storeName of Object.values(STORES)) await clearStore(storeName);
+      this.projects = [];
+      this.routes = [];
+      this.steps = [];
+      this.experiments = [];
+      this.notes = [];
+      this.analyses = [];
     },
     async clearDemo(): Promise<void> {
       await this.init();

@@ -1,5 +1,28 @@
 import APP_CONFIG from '@/config/app';
-import { get, post, del } from './http/client';
+import { get, post, put, del } from './http/client';
+
+export interface LlmProfileItem {
+  publicId?: string;
+  name: string;
+  source?: string;
+  baseUrl?: string | null;
+  model?: string | null;
+  apiKeyMasked?: string;
+  maxTokens?: number | null;
+  temperature?: number | null;
+  active?: boolean;
+}
+
+export interface ComputeProfileItem {
+  publicId?: string;
+  name: string;
+  baseUrl: string;
+  apiKeyMasked?: string;
+  protocolVersion?: string;
+  active?: boolean;
+  lastTestAt?: string | null;
+  lastTestOk?: boolean | null;
+}
 
 export interface LlmAnalyzeResult {
   module: string;
@@ -192,7 +215,47 @@ async function ocrImage(file: File): Promise<OcrResult> {
   return payload.data;
 }
 
+function listLlmProfiles(): Promise<{ items: LlmProfileItem[] }> {
+  return get<{ items: LlmProfileItem[] }>(`${APP_CONFIG.apiPrefix}/llm/profiles`);
+}
+
+function saveLlmProfile(payload: Record<string, unknown>): Promise<LlmProfileItem> {
+  return put<LlmProfileItem>(`${APP_CONFIG.apiPrefix}/llm/profiles`, payload);
+}
+
+function activateLlmProfile(publicId: string): Promise<LlmProfileItem> {
+  return post<LlmProfileItem>(`${APP_CONFIG.apiPrefix}/llm/profiles/${publicId}/active`, {});
+}
+
+function deleteLlmProfile(publicId: string): Promise<{ deleted: boolean }> {
+  return del<{ deleted: boolean }>(`${APP_CONFIG.apiPrefix}/llm/profiles/${publicId}`);
+}
+
+function listComputeProfiles(): Promise<{ items: ComputeProfileItem[] }> {
+  return get<{ items: ComputeProfileItem[] }>(`${APP_CONFIG.apiPrefix}/compute-profiles`);
+}
+
+function saveComputeProfile(payload: Record<string, unknown>): Promise<ComputeProfileItem> {
+  return put<ComputeProfileItem>(`${APP_CONFIG.apiPrefix}/compute-profiles`, payload);
+}
+
+function activateComputeProfile(publicId: string): Promise<ComputeProfileItem> {
+  return post<ComputeProfileItem>(`${APP_CONFIG.apiPrefix}/compute-profiles/${publicId}/active`, {});
+}
+
+function deleteComputeProfile(publicId: string): Promise<{ deleted: boolean }> {
+  return del<{ deleted: boolean }>(`${APP_CONFIG.apiPrefix}/compute-profiles/${publicId}`);
+}
+
 export {
+  listLlmProfiles,
+  saveLlmProfile,
+  activateLlmProfile,
+  deleteLlmProfile,
+  listComputeProfiles,
+  saveComputeProfile,
+  activateComputeProfile,
+  deleteComputeProfile,
   analyzeStepContext,
   followupContext,
   checkRestricted,

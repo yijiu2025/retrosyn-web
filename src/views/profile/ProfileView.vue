@@ -1,6 +1,20 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { Cloud, Download, RefreshCw, Trash2, Upload } from '@lucide/vue';
+import { useRouter } from 'vue-router';
+import {
+  Bell,
+  ChevronRight,
+  Cpu,
+  Database,
+  Download,
+  Info,
+  Palette,
+  RefreshCw,
+  Server,
+  Sparkles,
+  Trash2,
+  Upload
+} from '@lucide/vue';
 import LoginCard from '@/components/LoginCard.vue';
 import { useRetrosynStore } from '@/stores/retrosyn';
 import {
@@ -12,16 +26,30 @@ import {
 } from '@/api/retrosyn';
 import type { BackupSnapshot } from '@/local/types';
 
+const router = useRouter();
 const store = useRetrosynStore();
 const message = ref('');
 const error = ref('');
-const serverStatus = ref<'unknown' | 'ok' | 'offline'>('unknown');
-const serverMessage = ref('');
 const fileInput = ref<HTMLInputElement | null>(null);
 const cloudItems = ref<CloudBackupItem[]>([]);
 const cloudLoading = ref(false);
 const cloudMessage = ref('');
 const cloudError = ref('');
+
+const menuItems = [
+  { name: 'settingsServer', label: '服务器与同步', icon: Server },
+  { name: 'settingsCompute', label: '推理服务', icon: Cpu },
+  { name: 'settingsProvider', label: '我的算力节点', icon: Sparkles },
+  { name: 'settingsLlm', label: 'LLM 配置', icon: Sparkles },
+  { name: 'settingsAppearance', label: '外观与交互', icon: Palette },
+  { name: 'settingsNotifications', label: '通知', icon: Bell },
+  { name: 'settingsStorage', label: '存储与离线数据', icon: Database },
+  { name: 'settingsAbout', label: '关于与帮助', icon: Info }
+];
+
+function openSettings(name: string): void {
+  void router.push({ name });
+}
 
 async function loadCloudBackups(): Promise<void> {
   cloudError.value = '';
@@ -111,28 +139,13 @@ async function onImportFile(event: Event): Promise<void> {
   const file = (event.target as HTMLInputElement).files?.[0];
   if (!file) return;
   try {
-    const text = await file.text();
-    const snapshot = JSON.parse(text) as BackupSnapshot;
+    const snapshot = JSON.parse(await file.text()) as BackupSnapshot;
     await store.importAll(snapshot);
     message.value = `已从备份恢复 ${store.projects.length} 个项目`;
   } catch (err) {
     error.value = err instanceof Error ? err.message : '导入失败';
   } finally {
     if (fileInput.value) fileInput.value.value = '';
-  }
-}
-
-async function checkServer(): Promise<void> {
-  serverStatus.value = 'unknown';
-  serverMessage.value = '';
-  try {
-    const res = await fetch('/api/retrosyn/v1/health', { credentials: 'include' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    serverStatus.value = 'ok';
-    serverMessage.value = '服务端可达（登录后可使用 LLM 与云端备份）';
-  } catch (err) {
-    serverStatus.value = 'offline';
-    serverMessage.value = err instanceof Error ? err.message : '无法连接服务器';
   }
 }
 
@@ -159,20 +172,50 @@ onMounted(async () => {
   <section class="page">
     <LoginCard />
 
-    <article class="glass-card stack">
-      <h2 class="profile-title">
-        本机数据
-      </h2>
-      <div class="row row--wrap">
-        <span class="chip chip--primary">{{ store.projects.length }} 个项目</span>
-        <span class="chip">{{ store.routes.length }} 条路线</span>
-        <span class="chip">{{ store.steps.length }} 个步骤</span>
-        <span class="chip">{{ store.experiments.length }} 条实验</span>
-        <span class="chip">{{ store.notes.length }} 篇笔记</span>
+    <article class="card stack-sm">
+      <div class="row row--between">
+        <strong class="t-14 fw-600">本机数据与云端备份</strong>
+        <button
+          class="btn btn--ghost btn--sm"
+          type="button"
+          :disabled="cloudLoading"
+          @click="loadCloudBackups"
+        >
+          <RefreshCw :size="14" />
+          云端快照
+        </button>
       </div>
-      <div class="row row--wrap">
+      <div class="t-12 muted tabular">
+        {{ store.projects.length }} 项目 · {{ store.routes.length }} 路线 · {{ store.steps.length }} 步骤 ·
+        {{ store.experiments.length }} 实验 · {{ store.notes.length }} 笔记
+      </div>
+      <div class="profile-actions">
+        <button
+          class="btn"
+          type="button"
+          @click="exportBackup"
+        >
+          <Download :size="15" />
+          导出本地备份
+        </button>
         <button
           class="btn btn--primary"
+          type="button"
+          :disabled="cloudLoading"
+          @click="uploadCloudBackup"
+        >
+          上传快照
+        </button>
+        <button
+          class="btn"
+          type="button"
+          @click="pickImportFile"
+        >
+          <Upload :size="15" />
+          导入备份
+        </button>
+        <button
+          class="btn"
           type="button"
           @click="loadDemo"
         >
@@ -185,30 +228,14 @@ onMounted(async () => {
         >
           清除演示数据
         </button>
-        <button
-          class="btn"
-          type="button"
-          @click="exportBackup"
-        >
-          <Download :size="16" />
-          导出本地备份
-        </button>
-        <button
-          class="btn"
-          type="button"
-          @click="pickImportFile"
-        >
-          <Upload :size="16" />
-          从备份恢复
-        </button>
-        <input
-          ref="fileInput"
-          type="file"
-          accept="application/json"
-          hidden
-          @change="onImportFile"
-        >
       </div>
+      <input
+        ref="fileInput"
+        type="file"
+        accept="application/json"
+        hidden
+        @change="onImportFile"
+      >
       <div
         v-if="message"
         class="success-text"
@@ -220,40 +247,6 @@ onMounted(async () => {
         class="error-text"
       >
         {{ error }}
-      </div>
-    </article>
-
-    <article class="glass-card stack">
-      <div class="row">
-        <Cloud :size="18" />
-        <h2 class="profile-title">
-          云端备份
-        </h2>
-      </div>
-      <p
-        class="caption"
-        style="margin: 0"
-      >
-        本机数据仍是权威来源；云端只保存手动上传的快照，用于换机恢复。需登录账号。
-      </p>
-      <div class="row row--wrap">
-        <button
-          class="btn btn--primary"
-          type="button"
-          :disabled="cloudLoading"
-          @click="uploadCloudBackup"
-        >
-          上传当前快照
-        </button>
-        <button
-          class="btn"
-          type="button"
-          :disabled="cloudLoading"
-          @click="loadCloudBackups"
-        >
-          <RefreshCw :size="16" />
-          刷新云端列表
-        </button>
       </div>
       <div
         v-if="cloudMessage"
@@ -269,21 +262,21 @@ onMounted(async () => {
       </div>
       <div
         v-if="cloudItems.length > 0"
-        class="stack"
-        style="gap: 8px"
+        class="stack-sm"
       >
         <div
           v-for="item in cloudItems"
           :key="item.publicId"
-          class="row row--between"
+          class="row row--between backup-row"
         >
           <div
-            class="stack"
+            class="stack-sm"
             style="gap: 2px"
           >
-            <strong>{{ item.note || item.deviceName || '备份快照' }}</strong>
-            <span class="caption">
-              {{ new Date(item.createdAt || Date.now()).toLocaleString() }} · {{ Math.ceil((item.sizeBytes || 0) / 1024) }} KB
+            <strong class="t-12 fw-600">{{ item.note || item.deviceName || '备份快照' }}</strong>
+            <span class="t-12 muted tabular">
+              {{ new Date(item.createdAt || Date.now()).toLocaleString() }} ·
+              {{ Math.ceil((item.sizeBytes || 0) / 1024) }} KB
             </span>
           </div>
           <div class="row">
@@ -308,55 +301,49 @@ onMounted(async () => {
       </div>
     </article>
 
-    <article class="glass-card stack">
-      <h2 class="profile-title">
-        服务器与账号
-      </h2>
-      <p
-        class="caption"
-        style="margin: 0"
+    <article
+      class="card"
+      style="padding: 0; overflow: hidden"
+    >
+      <button
+        v-for="item in menuItems"
+        :key="item.name"
+        class="menu-row"
+        type="button"
+        @click="openSettings(item.name)"
       >
-        账号沿用 CoreFlow OAuth 2.1；LLM 分析需登录并连接服务器。普通用户 2 个任务，会员 50 个。
-      </p>
-      <div class="row row--wrap">
-        <button
-          class="btn"
-          type="button"
-          @click="checkServer"
-        >
-          <RefreshCw :size="16" />
-          检查服务端
-        </button>
-        <span
-          v-if="serverStatus === 'ok'"
-          class="chip chip--success"
-        >在线</span>
-        <span
-          v-else-if="serverStatus === 'offline'"
-          class="chip"
-          style="color: var(--rs-danger)"
-        >离线</span>
-        <span class="caption">{{ serverMessage }}</span>
-      </div>
-    </article>
-
-    <article class="glass-card stack">
-      <h2 class="profile-title">
-        关于
-      </h2>
-      <div class="caption">
-        RetroSyn · 有机合成分析与实验记录
-      </div>
-      <div class="caption">
-        Android 包名：com.retrosyn.app
-      </div>
+        <span class="row">
+          <component
+            :is="item.icon"
+            :size="17"
+            :stroke-width="1.6"
+          />
+          <span>{{ item.label }}</span>
+        </span>
+        <ChevronRight
+          :size="16"
+          class="muted"
+          :stroke-width="1.6"
+        />
+      </button>
     </article>
   </section>
 </template>
 
 <style scoped>
-.profile-title {
-  margin: 0;
-  font-size: var(--rs-font-title);
+.profile-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.profile-actions .btn {
+  width: 100%;
+  padding: 0 8px;
+}
+
+.backup-row {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 </style>

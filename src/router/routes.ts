@@ -60,6 +60,54 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '我的', tab: 'me' }
       },
       {
+        path: 'settings/server',
+        name: 'settingsServer',
+        component: () => import('@/views/settings/SettingsServerView.vue'),
+        meta: { title: '服务器与同步', tab: 'me' }
+      },
+      {
+        path: 'settings/compute',
+        name: 'settingsCompute',
+        component: () => import('@/views/settings/SettingsComputeView.vue'),
+        meta: { title: '推理服务', tab: 'me' }
+      },
+      {
+        path: 'settings/provider',
+        name: 'settingsProvider',
+        component: () => import('@/views/settings/SettingsProviderView.vue'),
+        meta: { title: '我的算力节点', tab: 'me' }
+      },
+      {
+        path: 'settings/llm',
+        name: 'settingsLlm',
+        component: () => import('@/views/settings/SettingsLlmView.vue'),
+        meta: { title: 'LLM 配置', tab: 'me' }
+      },
+      {
+        path: 'settings/appearance',
+        name: 'settingsAppearance',
+        component: () => import('@/views/settings/SettingsAppearanceView.vue'),
+        meta: { title: '外观与交互', tab: 'me' }
+      },
+      {
+        path: 'settings/notifications',
+        name: 'settingsNotifications',
+        component: () => import('@/views/settings/SettingsNotificationsView.vue'),
+        meta: { title: '通知', tab: 'me' }
+      },
+      {
+        path: 'settings/storage',
+        name: 'settingsStorage',
+        component: () => import('@/views/settings/SettingsStorageView.vue'),
+        meta: { title: '存储与离线数据', tab: 'me' }
+      },
+      {
+        path: 'settings/about',
+        name: 'settingsAbout',
+        component: () => import('@/views/settings/SettingsAboutView.vue'),
+        meta: { title: '关于与帮助', tab: 'me' }
+      },
+      {
         path: 'search',
         name: 'search',
         component: () => import('@/views/search/SearchView.vue'),
