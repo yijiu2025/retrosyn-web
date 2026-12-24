@@ -35,7 +35,13 @@ const tabs = [
 ];
 
 const tabItems = tabs.map(tab => ({ value: tab.name, label: tab.label, icon: tab.icon }));
+const tabOrder = tabs.map(tab => tab.name);
 const isRootTab = computed(() => ['projects', 'notes', 'tools', 'me'].includes(String(route.name)));
+const transitionName = ref('');
+let touchStartX = 0;
+let touchStartY = 0;
+let touchTracking = false;
+let touchAxis: 'x' | 'y' | null = null;
 
 const titleMap: Record<string, string> = {
   projects: '项目',
@@ -70,6 +76,7 @@ watch(
   () => route.fullPath,
   async () => {
     moreOpen.value = false;
+    if (!isRootTab.value) transitionName.value = '';
     await nextTick();
     if (scrollRef.value) scrollRef.value.scrollTop = 0;
     scrolled.value = false;
@@ -112,13 +119,74 @@ function onPlus(): void {
   void router.push({ name: 'projects', query: { new: '1' } });
 }
 
+function directionFor(value: string): string {
+  const from = tabOrder.indexOf(activeTab.value);
+  const to = tabOrder.indexOf(value);
+  if (from < 0 || to < 0 || from === to) return '';
+  return to > from ? 'slide-left' : 'slide-right';
+}
+
 function selectTab(value: string | null): void {
   if (!value) return;
   const target = tabs.find(tab => tab.name === value);
   if (!target) return;
   if (value === activeTab.value && isRootTab.value) return;
+  transitionName.value = isRootTab.value ? directionFor(target.name) : '';
   activeTab.value = target.name;
   void router.push({ name: target.name });
+}
+
+function onTouchStart(event: TouchEvent): void {
+  if (!isRootTab.value || moreOpen.value) return;
+  const target = event.target as HTMLElement | null;
+  if (target?.closest('input, textarea, select, .table-wrap, .tabs, .chips-row, .filter-layer, .sheet-backdrop')) {
+    return;
+  }
+  const touch = event.touches[0];
+  if (!touch) return;
+  touchStartX = touch.clientX;
+  touchStartY = touch.clientY;
+  touchTracking = true;
+  touchAxis = null;
+}
+
+function onTouchMove(event: TouchEvent): void {
+  if (!touchTracking) return;
+  const touch = event.touches[0];
+  if (!touch) return;
+  const dx = touch.clientX - touchStartX;
+  const dy = touch.clientY - touchStartY;
+  if (touchAxis === null) {
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+      touchAxis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+    }
+  }
+  if (touchAxis !== 'x') return;
+  if (event.cancelable) event.preventDefault();
+  const pull = Math.max(-72, Math.min(72, dx * 0.28));
+  if (scrollRef.value) scrollRef.value.style.transform = `translateX(${pull}px)`;
+}
+
+function onTouchEnd(event: TouchEvent): void {
+  if (!touchTracking) return;
+  touchTracking = false;
+  const touch = event.changedTouches[0];
+  const dx = touch ? touch.clientX - touchStartX : 0;
+  const dy = touch ? touch.clientY - touchStartY : 0;
+  if (scrollRef.value) {
+    scrollRef.value.style.transition = 'transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+    scrollRef.value.style.transform = '';
+    setTimeout(() => {
+      if (scrollRef.value) scrollRef.value.style.transition = '';
+    }, 220);
+  }
+  if (touchAxis === 'x' && Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+    const index = tabOrder.indexOf(activeTab.value);
+    const nextIndex = dx < 0 ? index + 1 : index - 1;
+    const next = tabOrder[nextIndex];
+    if (next) selectTab(next);
+  }
+  touchAxis = null;
 }
 
 function onScroll(): void {
@@ -283,12 +351,23 @@ onMounted(() => {
         ref="scrollRef"
         class="scroll-area"
         @scroll.passive="onScroll"
+        @touchstart.passive="onTouchStart"
+        @touchmove="onTouchMove"
+        @touchend="onTouchEnd"
+        @touchcancel="onTouchEnd"
       >
-        <RouterView v-slot="{ Component }">
-          <KeepAlive :include="['ProjectsHomeView', 'NotesListView', 'ToolsHomeView', 'ProfileView']">
-            <component :is="Component" />
-          </KeepAlive>
-        </RouterView>
+        <div class="page-viewport">
+          <RouterView v-slot="{ Component, route: currentRoute }">
+            <Transition :name="transitionName">
+              <KeepAlive :include="['ProjectsHomeView', 'NotesListView', 'ToolsHomeView', 'ProfileView']">
+                <component
+                  :is="Component"
+                  :key="currentRoute.name"
+                />
+              </KeepAlive>
+            </Transition>
+          </RouterView>
+        </div>
       </main>
 
       <div

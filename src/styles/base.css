@@ -612,3 +612,54 @@ body::-webkit-scrollbar,
 .menu-row:hover {
   background: var(--surface-subtle);
 }
+
+/* 主 Tab 页面左右滑动切换 */
+.page-viewport {
+  position: relative;
+  width: 100%;
+}
+.slide-left-enter-active,
+.slide-right-enter-active {
+  transition:
+    transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 220ms ease;
+  will-change: transform;
+}
+.slide-left-leave-active,
+.slide-right-leave-active {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  transition:
+    transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 220ms ease;
+  pointer-events: none;
+  will-change: transform;
+}
+.slide-left-enter-from {
+  transform: translateX(100%);
+  opacity: 0.7;
+}
+.slide-left-enter-to,
+.slide-left-leave-from {
+  transform: translateX(0);
+  opacity: 1;
+}
+.slide-left-leave-to {
+  transform: translateX(-100%);
+  opacity: 0.7;
+}
+.slide-right-enter-from {
+  transform: translateX(-100%);
+  opacity: 0.7;
+}
+.slide-right-enter-to,
+.slide-right-leave-from {
+  transform: translateX(0);
+  opacity: 1;
+}
+.slide-right-leave-to {
+  transform: translateX(100%);
+  opacity: 0.7;
+}
