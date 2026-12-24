@@ -523,6 +523,7 @@ body::-webkit-scrollbar,
 }
 .table {
   width: 100%;
+  min-width: 720px;
   border-collapse: collapse;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -546,6 +547,7 @@ body::-webkit-scrollbar,
 }
 .table input {
   width: 100%;
+  min-width: 56px;
   min-height: 30px;
   padding: 0 6px;
   border: 1px solid var(--border-strong);

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { Atom } from '@lucide/vue';
+import SmilesDrawer from 'smiles-drawer';
 import { depictStructure } from '@/api/retrosyn';
 
 const props = defineProps<{
@@ -21,6 +22,46 @@ function toDataUrl(svg: string): string {
   return `data:image/svg+xml;base64,${btoa(binary)}`;
 }
 
+function serializeSvg(svg: SVGSVGElement): string {
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  return new XMLSerializer().serializeToString(clone);
+}
+
+function drawLocal(smiles: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    try {
+      SmilesDrawer.parse(
+        smiles,
+        (tree: unknown) => {
+          try {
+            const drawer = new SmilesDrawer.SvgDrawer({
+              width: 320,
+              height: 220,
+              padding: 12,
+              compactDrawing: true,
+              terminalCarbons: false,
+              fontSizeLarge: 11,
+              fontSizeSmall: 8
+            });
+            const svgEl = drawer.draw(tree, null, 'light', false);
+            if (!svgEl) {
+              reject(new Error('empty svg'));
+              return;
+            }
+            resolve(toDataUrl(serializeSvg(svgEl)));
+          } catch (err) {
+            reject(err);
+          }
+        },
+        (err: unknown) => reject(err)
+      );
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
 async function load(): Promise<void> {
   const smiles = props.smiles.trim();
   failed.value = false;
@@ -28,30 +69,37 @@ async function load(): Promise<void> {
     svgDataUrl.value = '';
     return;
   }
-  const cached = svgCache.get(smiles);
+  const cacheKey = `${smiles}::${props.compact ? 'c' : 'f'}`;
+  const cached = svgCache.get(cacheKey);
   if (cached) {
     svgDataUrl.value = cached;
     return;
   }
   loading.value = true;
   try {
-    const res = await depictStructure(smiles);
-    if (res.ok && res.data) {
-      const url = toDataUrl(res.data);
-      svgCache.set(smiles, url);
-      svgDataUrl.value = url;
-    } else {
+    const local = await drawLocal(smiles);
+    svgCache.set(cacheKey, local);
+    svgDataUrl.value = local;
+  } catch {
+    try {
+      const res = await depictStructure(smiles);
+      if (res.ok && res.data) {
+        const url = toDataUrl(res.data);
+        svgCache.set(cacheKey, url);
+        svgDataUrl.value = url;
+      } else {
+        failed.value = true;
+      }
+    } catch {
       failed.value = true;
     }
-  } catch {
-    failed.value = true;
   } finally {
     loading.value = false;
   }
 }
 
 watch(
-  () => props.smiles,
+  () => [props.smiles, props.compact],
   () => {
     void load();
   },
@@ -87,16 +135,10 @@ const svgCache = new Map<string, string>();
         v-if="loading"
         class="caption"
       >结构加载中…</span>
-      <template v-else-if="compact">
-        <span class="caption">{{ failed ? '离线预览' : '暂无结构' }}</span>
-      </template>
-      <template v-else>
-        <span class="mono">{{ smiles || '未填写 SMILES' }}</span>
-        <span
-          v-if="failed"
-          class="caption"
-        >预览需登录并连接服务器；离线将仅保存 SMILES</span>
-      </template>
+      <span
+        v-else-if="!compact"
+        class="mono"
+      >{{ smiles || '未填写 SMILES' }}</span>
     </div>
   </div>
 </template>
@@ -110,12 +152,8 @@ const svgCache = new Map<string, string>();
   padding: 10px;
   border: 1px solid var(--rs-border);
   border-radius: var(--rs-radius-sm);
-  background: #ffffff;
-  color: #475569;
-}
-
-:global([data-theme='dark']) .structure-preview {
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--chem-bg);
+  color: var(--chem-stroke);
 }
 
 .structure-preview--compact {
@@ -140,15 +178,11 @@ const svgCache = new Map<string, string>();
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  text-align: center;
   padding: 4px;
+  text-align: center;
 }
 
 .structure-preview__icon {
   opacity: 0.45;
-}
-
-.structure-preview__fallback .caption {
-  color: #64748b;
 }
 </style>
