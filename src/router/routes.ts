@@ -122,6 +122,12 @@ const routes: RouteRecordRaw[] = [
     ]
   },
   {
+    path: '/login',
+    name: 'login',
+    component: () => import('@/views/auth/LoginView.vue'),
+    meta: { title: '登录' }
+  },
+  {
     path: '/share/:token',
     name: 'shareView',
     component: () => import('@/views/share/ShareView.vue'),

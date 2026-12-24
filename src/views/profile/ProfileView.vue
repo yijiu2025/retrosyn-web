@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   Bell,
@@ -8,14 +8,16 @@ import {
   Database,
   Download,
   Info,
+  LogOut,
   Palette,
   RefreshCw,
   Server,
   Sparkles,
   Trash2,
-  Upload
+  Upload,
+  UserRound
 } from '@lucide/vue';
-import LoginCard from '@/components/LoginCard.vue';
+import { useAuthStore } from '@/stores/auth';
 import { useRetrosynStore } from '@/stores/retrosyn';
 import {
   createCloudBackup,
@@ -28,6 +30,7 @@ import type { BackupSnapshot } from '@/local/types';
 
 const router = useRouter();
 const store = useRetrosynStore();
+const auth = useAuthStore();
 const message = ref('');
 const error = ref('');
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -47,8 +50,27 @@ const menuItems = [
   { name: 'settingsAbout', label: '关于与帮助', icon: Info }
 ];
 
+const profileName = computed(
+  () => auth.me?.user.name || auth.me?.user.username || '已登录用户'
+);
+const profileAvatar = computed(() => profileName.value.slice(0, 1).toUpperCase());
+const quotaPercent = computed(() => {
+  const quota = auth.me?.quota;
+  if (!quota || !quota.limit) return 0;
+  return Math.min(100, Math.round((quota.used / quota.limit) * 100));
+});
+
 function openSettings(name: string): void {
   void router.push({ name });
+}
+
+function goLogin(): void {
+  void router.push({ name: 'login', query: { redirect: '/me' } });
+}
+
+async function doLogout(): Promise<void> {
+  await auth.logout();
+  message.value = '已退出登录';
 }
 
 async function loadCloudBackups(): Promise<void> {
@@ -164,13 +186,95 @@ async function clearDemo(): Promise<void> {
 }
 
 onMounted(async () => {
-  await store.init();
+  await Promise.all([store.init(), auth.refresh()]);
 });
 </script>
 
 <template>
   <section class="page">
-    <LoginCard />
+    <article
+      v-if="auth.me"
+      class="card stack-sm"
+    >
+      <div class="row row--between">
+        <div
+          class="row"
+          style="gap: 12px"
+        >
+          <span class="profile-avatar">{{ profileAvatar }}</span>
+          <div
+            class="stack-sm"
+            style="gap: 2px"
+          >
+            <strong class="t-16 fw-600">{{ profileName }}</strong>
+            <span class="t-12 muted">{{ auth.me.user.email || auth.me.user.uid }}</span>
+          </div>
+        </div>
+        <span class="badge accent">{{ auth.me.quota.member ? 'PRO' : 'FREE' }}</span>
+      </div>
+      <div class="stack-sm">
+        <div class="row row--between t-12 muted tabular">
+          <span>项目配额</span>
+          <span>{{ auth.me.quota.used }} / {{ auth.me.quota.limit }}</span>
+        </div>
+        <div class="progress-track">
+          <div
+            class="progress-fill"
+            :style="{ width: `${quotaPercent}%` }"
+          />
+        </div>
+      </div>
+      <div class="row row--between row--wrap">
+        <div class="row row--wrap">
+          <span
+            v-for="role in auth.me.user.roles"
+            :key="role"
+            class="chip"
+          >{{ role }}</span>
+        </div>
+        <button
+          class="btn btn--sm"
+          type="button"
+          @click="doLogout"
+        >
+          <LogOut :size="14" />
+          退出登录
+        </button>
+      </div>
+    </article>
+
+    <button
+      v-else
+      class="card profile-login-card"
+      type="button"
+      @click="goLogin"
+    >
+      <div class="row row--between">
+        <div
+          class="row"
+          style="gap: 12px"
+        >
+          <span class="profile-avatar profile-avatar--empty">
+            <UserRound
+              :size="22"
+              :stroke-width="1.6"
+            />
+          </span>
+          <div
+            class="stack-sm"
+            style="gap: 2px; text-align: left"
+          >
+            <strong class="t-16 fw-600">{{ auth.loading ? '检查登录状态…' : '未登录' }}</strong>
+            <span class="t-12 muted">点击登录账号</span>
+          </div>
+        </div>
+        <ChevronRight
+          :size="18"
+          class="muted"
+          :stroke-width="1.6"
+        />
+      </div>
+    </button>
 
     <article class="card stack-sm">
       <div class="row row--between">
@@ -345,5 +449,30 @@ onMounted(async () => {
 .backup-row {
   padding-top: 8px;
   border-top: 1px solid var(--border);
+}
+
+.profile-login-card {
+  width: 100%;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.profile-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.profile-avatar--empty {
+  background: var(--surface-subtle);
+  color: var(--text-muted);
 }
 </style>
