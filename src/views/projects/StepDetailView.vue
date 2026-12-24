@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { LoaderCircle, Send, Sparkles } from '@lucide/vue';
 import StructurePreview from '@/components/mol/StructurePreview.vue';
 import StoichTable from '@/components/StoichTable.vue';
@@ -9,6 +9,7 @@ import { useRetrosynStore } from '@/stores/retrosyn';
 import type { StepConditions } from '@/local/types';
 
 const route = useRoute();
+const router = useRouter();
 const store = useRetrosynStore();
 
 const projectId = computed(() => String(route.params.projectId));
@@ -23,7 +24,16 @@ const experiments = computed(() =>
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 );
 
-const tab = ref<'conditions' | 'experiments' | 'analysis' | 'notes'>('conditions');
+const tab = ref<'conditions' | 'experiments' | 'analysis' | 'notes' | 'feasibility'>('conditions');
+const feasibility = computed(() =>
+  store.analyses.find(
+    item => item.scope === 'step' && item.targetId === stepId.value && item.module === 'forward_feasibility'
+  )
+);
+
+function openExperiment(experimentId: string): void {
+  void router.push({ name: 'experimentDetail', params: { experimentId } });
+}
 
 const conditions = ref<StepConditions>({ baseMmol: 1, stoich: [] });
 const conditionMessage = ref('');
@@ -304,6 +314,14 @@ void store.init();
         >
           笔记
         </button>
+        <button
+          class="tabs__item"
+          :class="{ 'is-active': tab === 'feasibility' }"
+          type="button"
+          @click="tab = 'feasibility'"
+        >
+          可行性
+        </button>
       </div>
 
       <article
@@ -470,8 +488,12 @@ void store.init();
         <article
           v-for="exp in experiments"
           :key="exp.id"
-          class="glass-card stack"
+          class="glass-card stack clickable-card"
           style="gap: 6px"
+          role="button"
+          tabindex="0"
+          @click="openExperiment(exp.id)"
+          @keyup.enter="openExperiment(exp.id)"
         >
           <div class="row row--between">
             <strong>{{ exp.title }}</strong>
@@ -603,6 +625,23 @@ void store.init();
         </div>
       </template>
 
+      <template v-else-if="tab === 'feasibility'">
+        <article class="glass-card stack">
+          <div class="row row--between">
+            <strong class="t-14 fw-600">正向可行性评分</strong>
+            <span class="chip">{{ feasibility ? '已分析' : '未分析' }}</span>
+          </div>
+          <template v-if="feasibility">
+            <pre class="pre">{{ feasibility.text }}</pre>
+          </template>
+          <template v-else>
+            <div class="empty-state">
+              尚未进行正向可行性分析
+            </div>
+          </template>
+        </article>
+      </template>
+
       <article
         v-else
         class="glass-card stack"
@@ -660,6 +699,14 @@ void store.init();
 .group-title {
   margin: 0;
   font-size: var(--rs-font-title);
+}
+
+.clickable-card {
+  cursor: pointer;
+}
+
+.clickable-card:active {
+  transform: scale(0.99);
 }
 
 .analysis-result {

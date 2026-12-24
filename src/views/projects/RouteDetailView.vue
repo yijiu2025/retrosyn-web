@@ -19,10 +19,21 @@ const steps = computed(() =>
   store.steps.filter(item => item.routeId === routeId.value).sort((a, b) => a.stepIndex - b.stepIndex)
 );
 
+const viewMode = ref<'chain' | 'tree' | 'net'>('chain');
 const showCreate = ref(false);
 const productName = ref('');
 const productSmiles = ref('');
 const error = ref('');
+const firstStep = computed(() => steps.value[0]);
+const precursorNames = computed(() =>
+  (firstStep.value?.reactantsJson || []).map(item =>
+    typeof item.name === 'string' && item.name
+      ? item.name
+      : typeof item.smiles === 'string'
+        ? item.smiles
+        : '前体'
+  )
+);
 
 const aiOpen = ref(false);
 const aiSmiles = ref('');
@@ -296,6 +307,33 @@ onUnmounted(stopPolling);
         </div>
       </div>
 
+      <div class="tabs-bar">
+        <button
+          class="tab-btn"
+          :class="{ 'is-active': viewMode === 'chain' }"
+          type="button"
+          @click="viewMode = 'chain'"
+        >
+          步骤链
+        </button>
+        <button
+          class="tab-btn"
+          :class="{ 'is-active': viewMode === 'tree' }"
+          type="button"
+          @click="viewMode = 'tree'"
+        >
+          树视图
+        </button>
+        <button
+          class="tab-btn"
+          :class="{ 'is-active': viewMode === 'net' }"
+          type="button"
+          @click="viewMode = 'net'"
+        >
+          网络视图
+        </button>
+      </div>
+
       <div
         v-if="shareError || shareLink"
         class="glass-card stack"
@@ -498,6 +536,75 @@ onUnmounted(stopPolling);
       >
         该路线还没有步骤，点击「添加步骤」或「AI 单步分析」开始
       </div>
+      <template v-else-if="viewMode === 'tree'">
+        <div class="card stack-sm">
+          <div class="t-14 fw-600">
+            树视图（目标产物 → 关键前体）
+          </div>
+          <div
+            class="chem-box stack-sm"
+            style="min-height: 180px; padding: 16px; text-align: center"
+          >
+            <span class="chip chip--primary">
+              {{ firstStep?.productName || project?.targetName || '目标产物' }}
+            </span>
+            <span class="t-12 muted">
+              {{ firstStep?.conditionsJson?.solvent || '条件未填写' }}
+              <template v-if="firstStep?.conditionsJson?.temperature">
+                · {{ firstStep.conditionsJson.temperature }}
+              </template>
+            </span>
+            <div
+              class="row row--wrap"
+              style="justify-content: center"
+            >
+              <span
+                v-for="(name, index) in precursorNames"
+                :key="index"
+                class="chip"
+              >{{ name }}</span>
+              <span
+                v-if="precursorNames.length === 0"
+                class="t-12 muted"
+              >暂未填写前体</span>
+            </div>
+          </div>
+        </div>
+      </template>
+      <template v-else-if="viewMode === 'net'">
+        <div class="card stack-sm">
+          <div class="t-14 fw-600">
+            网络视图
+          </div>
+          <div
+            class="chem-box"
+            style="min-height: 190px; padding: 16px"
+          >
+            <div class="route-net">
+              <div
+                class="stack-sm"
+                style="align-items: flex-end"
+              >
+                <span
+                  v-for="(name, index) in precursorNames"
+                  :key="index"
+                  class="route-net__node"
+                >{{ name }}</span>
+                <span
+                  v-if="precursorNames.length === 0"
+                  class="route-net__node"
+                >前体</span>
+              </div>
+              <span class="route-net__arrow">→</span>
+              <span class="route-net__node route-net__node--accent">步骤 1</span>
+              <span class="route-net__arrow">→</span>
+              <span class="route-net__node route-net__node--target">
+                {{ firstStep?.productName || project?.targetName || '产物' }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </template>
       <div
         v-else
         class="timeline"
@@ -604,6 +711,46 @@ onUnmounted(stopPolling);
 
 .timeline__card {
   margin-bottom: 12px;
+}
+
+.route-net {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.route-net__node {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12px;
+  text-align: center;
+}
+
+.route-net__node--accent {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.route-net__node--target {
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.route-net__arrow {
+  color: var(--text-muted);
+  font-size: 18px;
 }
 
 .spin {

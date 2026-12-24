@@ -266,6 +266,11 @@ function buildDemoData(): DemoData {
       objective: '验证 83 °C / 90 min 条件下的转化率与收率',
       procedureMd: '1. 加入水杨酸与乙酸酐，室温搅拌成浆液；\n2. 滴加 2 滴磷酸，程序升温至 83 °C；\n3. 保温 90 min，TLC 监控至原料点消失；\n4. 冷却后倾入冰水，搅拌析晶 30 min，抽滤干燥。',
       observations: '体系由白色浆液逐渐变清亮，加入冰水后迅速析出白色针状晶体。TLC（PE:EA=5:1）Rf≈0.42，原料点消失。',
+      timeline: [
+        { id: 'demo-ev-1', time: '09:15', type: '加料', desc: '冰水浴下加入水杨酸与乙酸酐，滴加 2 滴浓磷酸。', occurredAt: isoOffset(now, 10) },
+        { id: 'demo-ev-2', time: '10:00', type: '点板 TLC', desc: 'PE:EA = 5:1 · UV254 · Rf = 0.42，原料点明显减弱。', occurredAt: isoOffset(now, 9) },
+        { id: 'demo-ev-3', time: '10:45', type: '反应终点', desc: 'TLC 显示反应完成，准备倾入冰水析晶。', occurredAt: isoOffset(now, 8) }
+      ],
       startedAt: isoOffset(now, 10),
       finishedAt: isoOffset(now, 8),
       createdAt: isoOffset(now, 10),

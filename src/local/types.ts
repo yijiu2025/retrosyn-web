@@ -62,6 +62,14 @@ export interface Step {
   updatedAt: string;
 }
 
+export interface ExperimentTimelineEvent {
+  id: string;
+  time: string;
+  type: string;
+  desc: string;
+  occurredAt?: string;
+}
+
 export interface Experiment {
   id: string;
   projectId: string;
@@ -72,6 +80,7 @@ export interface Experiment {
   objective?: string;
   procedureMd?: string;
   observations?: string;
+  timeline?: ExperimentTimelineEvent[];
   startedAt?: string;
   finishedAt?: string;
   createdAt: string;

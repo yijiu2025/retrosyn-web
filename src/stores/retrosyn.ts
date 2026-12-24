@@ -204,6 +204,13 @@ const useRetrosynStore = defineStore('retrosyn', {
       this.experiments.push(experiment);
       return experiment;
     },
+    async updateExperiment(id: string, patch: Partial<Experiment>): Promise<Experiment | undefined> {
+      const experiment = this.experiments.find(item => item.id === id);
+      if (!experiment) return undefined;
+      Object.assign(experiment, patch, { updatedAt: nowIso() });
+      await putItem(STORES.experiments, experiment);
+      return experiment;
+    },
     async saveNote(payload: { id?: string; title: string; contentMd: string; tags?: string[] }): Promise<Note> {
       const existing = payload.id ? this.notes.find(n => n.id === payload.id) : undefined;
       const now = nowIso();

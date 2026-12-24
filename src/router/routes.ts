@@ -36,6 +36,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '步骤', tab: 'projects' }
       },
       {
+        path: 'experiments/:experimentId',
+        name: 'experimentDetail',
+        component: () => import('@/views/experiments/ExperimentDetailView.vue'),
+        meta: { title: '实验详情', tab: 'projects' }
+      },
+      {
         path: 'notes',
         name: 'notes',
         component: NotesListView,
