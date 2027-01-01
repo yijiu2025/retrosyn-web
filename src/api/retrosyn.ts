@@ -191,6 +191,25 @@ export interface AnnouncementItem {
   publishedAt?: string | null;
 }
 
+export interface MessageItem {
+  publicId: string;
+  type?: string;
+  title: string;
+  body?: string | null;
+  linkType?: string | null;
+  linkPublicId?: string | null;
+  readAt?: string | null;
+  createdAt?: string | null;
+}
+
+export interface MessageListResult {
+  items: MessageItem[];
+  total: number;
+  unread: number;
+  limit: number;
+  offset: number;
+}
+
 export interface StructureParseResult {
   ok: boolean;
   error?: string;
@@ -537,6 +556,42 @@ async function getAnnouncements(): Promise<AnnouncementItem[]> {
   return Array.isArray(res?.items) ? res.items : [];
 }
 
+/** 站内消息中心：列表 / 未读数 / 标记已读 / 删除（需登录，仅服务器模式） */
+async function getMessages(params: { limit?: number; offset?: number; unread?: boolean } = {}): Promise<MessageListResult> {
+  if (modelSettings.value.mode !== 'server') return { items: [], total: 0, unread: 0, limit: 50, offset: 0 };
+  const query = new URLSearchParams();
+  if (params.limit) query.set('limit', String(params.limit));
+  if (params.offset) query.set('offset', String(params.offset));
+  if (params.unread) query.set('unread', '1');
+  const suffix = query.toString() ? `?${query.toString()}` : '';
+  const res = await get<MessageListResult>(`${APP_CONFIG.apiPrefix}/messages${suffix}`).catch(() => ({
+    items: [],
+    total: 0,
+    unread: 0,
+    limit: 50,
+    offset: 0
+  }));
+  return {
+    items: Array.isArray(res?.items) ? res.items : [],
+    total: Number(res?.total || 0),
+    unread: Number(res?.unread || 0),
+    limit: Number(res?.limit || 50),
+    offset: Number(res?.offset || 0)
+  };
+}
+
+function markMessageRead(publicId: string): Promise<{ ok: boolean }> {
+  return post<{ ok: boolean }>(`${APP_CONFIG.apiPrefix}/messages/${encodeURIComponent(publicId)}/read`, {});
+}
+
+function markAllMessagesRead(): Promise<{ ok: boolean }> {
+  return post<{ ok: boolean }>(`${APP_CONFIG.apiPrefix}/messages/read-all`, {});
+}
+
+function deleteMessage(publicId: string): Promise<{ deleted: boolean; publicId: string }> {
+  return del<{ deleted: boolean; publicId: string }>(`${APP_CONFIG.apiPrefix}/messages/${encodeURIComponent(publicId)}`);
+}
+
 function quoteCredits(payload: Record<string, unknown>): Promise<CreditQuote> {
   return post<CreditQuote>(`${APP_CONFIG.apiPrefix}/credits/quote`, payload);
 }
@@ -587,6 +642,10 @@ export {
   getCreditSummary,
   quoteCredits,
   getAnnouncements,
+  getMessages,
+  markMessageRead,
+  markAllMessagesRead,
+  deleteMessage,
   createProviderNode,
   updateProviderNode,
   rotateProviderNode,
