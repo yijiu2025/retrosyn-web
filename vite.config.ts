@@ -6,8 +6,8 @@ import { fileURLToPath, URL } from 'node:url';
 
 const ENDPOINT_URLS = [
   'https://yijiu2025.github.io/retrosyn-infer/endpoint.json',
-  'https://raw.githubusercontent.com/yijiu2025/retrosyn-infer/main/endpoint.json',
-  'https://cdn.jsdelivr.net/gh/yijiu2025/retrosyn-infer@main/endpoint.json',
+  'https://raw.githubusercontent.com/yijiu2025/retrosyn-infer/main/docs/public/endpoint.json',
+  'https://cdn.jsdelivr.net/gh/yijiu2025/retrosyn-infer@main/docs/public/endpoint.json',
   'https://yijiu2025.github.io/retrosyn/endpoint.json'
 ];
 const FALLBACK_API_BASE = 'http://103.236.82.211:5005';

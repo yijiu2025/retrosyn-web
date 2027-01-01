@@ -1,8 +1,8 @@
 /** 固定公开地址分发：换服务器只改 GitHub 上的 endpoint.json，客户端自动跟随。 */
 export const ENDPOINT_URLS = [
   'https://yijiu2025.github.io/retrosyn-infer/endpoint.json',
-  'https://raw.githubusercontent.com/yijiu2025/retrosyn-infer/main/endpoint.json',
-  'https://cdn.jsdelivr.net/gh/yijiu2025/retrosyn-infer@main/endpoint.json',
+  'https://raw.githubusercontent.com/yijiu2025/retrosyn-infer/main/docs/public/endpoint.json',
+  'https://cdn.jsdelivr.net/gh/yijiu2025/retrosyn-infer@main/docs/public/endpoint.json',
   'https://yijiu2025.github.io/retrosyn/endpoint.json'
 ] as const;
 
