@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { useUiStore } from '@/stores/ui';
+import type { ProjectViewMode } from '@/stores/ui';
 
+const ui = useUiStore();
 const THEME_KEY = 'retrosyn-theme';
 const REDUCE_KEY = 'retrosyn-reduced-motion';
 const HAPTIC_KEY = 'retrosyn-haptics';
@@ -41,6 +44,16 @@ function applyHaptics(): void {
   localStorage.setItem(HAPTIC_KEY, haptics.value ? '1' : '0');
   message.value = '触感反馈设置已更新';
 }
+
+const projectViews: Array<{ key: ProjectViewMode; label: string; hint: string }> = [
+  { key: 'list', label: '紧凑列表', hint: '一行一项，左侧结构式、右侧操作' },
+  { key: 'card', label: '结构式卡片', hint: '大图卡片，突出目标产物结构' }
+];
+
+function applyProjectView(mode: ProjectViewMode): void {
+  ui.setProjectView(mode);
+  message.value = '项目显示方式已更新';
+}
 </script>
 
 <template>
@@ -60,6 +73,27 @@ function applyHaptics(): void {
         >
           {{ item.label }}
         </button>
+      </div>
+    </article>
+
+    <article class="card stack-sm">
+      <div class="t-14 fw-600">
+        项目列表样式
+      </div>
+      <div class="tabs-bar">
+        <button
+          v-for="item in projectViews"
+          :key="item.key"
+          class="tab-btn"
+          :class="{ 'is-active': ui.projectView === item.key }"
+          type="button"
+          @click="applyProjectView(item.key)"
+        >
+          {{ item.label }}
+        </button>
+      </div>
+      <div class="t-12 muted">
+        {{ projectViews.find(item => item.key === ui.projectView)?.hint }}
       </div>
     </article>
 

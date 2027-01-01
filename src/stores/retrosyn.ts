@@ -15,11 +15,13 @@ import type {
   Experiment,
   Note,
   Project,
+  Reagent,
   RouteRecord,
   Step,
   StepConditions
 } from '@/local/types';
 import { buildDemoData } from '@/local/demo';
+import { ensureCompoundName, generateCompoundName, isPlaceholderCompoundName, localMolecularInfo } from '@/utils/chemName';
 
 interface ProjectPayload {
   name: string;
@@ -29,6 +31,12 @@ interface ProjectPayload {
   formula?: string;
   molecularWeight?: number;
   source?: string;
+}
+
+function applyAutoFormula(smiles: string): { formula?: string; molecularWeight?: number } {
+  const info = localMolecularInfo(smiles);
+  if (!info) return {};
+  return { formula: info.formula, molecularWeight: info.molecularWeight };
 }
 
 function nowIso(): string {
@@ -44,20 +52,22 @@ const useRetrosynStore = defineStore('retrosyn', {
     steps: [] as Step[],
     experiments: [] as Experiment[],
     notes: [] as Note[],
-    analyses: [] as AnalysisRecord[]
+    analyses: [] as AnalysisRecord[],
+    reagents: [] as Reagent[]
   }),
   actions: {
     async init(): Promise<void> {
       if (this.ready || this.loading) return;
       this.loading = true;
       try {
-        const [projects, routes, steps, experiments, notes, analyses] = await Promise.all([
+        const [projects, routes, steps, experiments, notes, analyses, reagents] = await Promise.all([
           listAll<Project>(STORES.projects),
           listAll<RouteRecord>(STORES.routes),
           listAll<Step>(STORES.steps),
           listAll<Experiment>(STORES.experiments),
           listAll<Note>(STORES.notes),
-          listAll<AnalysisRecord>(STORES.analyses)
+          listAll<AnalysisRecord>(STORES.analyses),
+          listAll<Reagent>(STORES.reagents)
         ]);
         this.projects = projects;
         this.routes = routes;
@@ -65,6 +75,7 @@ const useRetrosynStore = defineStore('retrosyn', {
         this.experiments = experiments;
         this.notes = notes;
         this.analyses = analyses;
+        this.reagents = reagents;
         this.ready = true;
       } finally {
         this.loading = false;
@@ -72,14 +83,20 @@ const useRetrosynStore = defineStore('retrosyn', {
     },
     async createProject(payload: ProjectPayload): Promise<Project> {
       const now = nowIso();
+      const targetSmiles = payload.targetSmiles.trim();
+      const typedName = (payload.targetName || '').trim();
+      const nameAuto = isPlaceholderCompoundName(typedName, targetSmiles);
+      const targetName = ensureCompoundName(typedName, targetSmiles) || undefined;
+      const localInfo = applyAutoFormula(targetSmiles);
       const project: Project = {
         id: newId('prj'),
-        name: payload.name.trim() || payload.targetName?.trim() || payload.targetSmiles.trim(),
-        targetSmiles: payload.targetSmiles.trim(),
-        targetName: payload.targetName?.trim() || undefined,
+        name: payload.name.trim() || targetName || targetSmiles,
+        targetSmiles,
+        targetName,
+        nameAuto,
         targetCas: payload.targetCas?.trim() || undefined,
-        formula: payload.formula || undefined,
-        molecularWeight: payload.molecularWeight,
+        formula: payload.formula || localInfo.formula,
+        molecularWeight: payload.molecularWeight ?? localInfo.molecularWeight,
         source: payload.source || 'manual',
         favorite: false,
         status: 'active',
@@ -93,7 +110,34 @@ const useRetrosynStore = defineStore('retrosyn', {
     async updateProject(id: string, patch: Partial<Project>): Promise<Project | undefined> {
       const project = this.projects.find(item => item.id === id);
       if (!project) return undefined;
-      Object.assign(project, patch, { updatedAt: nowIso() });
+      const next: Partial<Project> = { ...patch };
+      const smilesChanged = typeof patch.targetSmiles === 'string' && patch.targetSmiles.trim() !== project.targetSmiles;
+      if (smilesChanged) {
+        const nextSmiles = (patch.targetSmiles as string).trim();
+        next.targetSmiles = nextSmiles;
+        if (patch.formula === undefined && patch.molecularWeight === undefined) {
+          const localInfo = applyAutoFormula(nextSmiles);
+          if (localInfo.formula) next.formula = localInfo.formula;
+          if (localInfo.molecularWeight !== undefined) next.molecularWeight = localInfo.molecularWeight;
+        }
+        const auto = project.nameAuto || isPlaceholderCompoundName(patch.targetName ?? project.targetName, project.targetSmiles);
+        if (auto && patch.targetName === undefined) {
+          next.targetName = generateCompoundName(nextSmiles, project.targetName) || undefined;
+          next.nameAuto = true;
+        }
+      }
+      if (patch.targetName !== undefined) {
+        const typed = (patch.targetName || '').trim();
+        const activeSmiles = next.targetSmiles ?? project.targetSmiles;
+        if (isPlaceholderCompoundName(typed, activeSmiles)) {
+          next.targetName = generateCompoundName(activeSmiles) || typed || undefined;
+          next.nameAuto = true;
+        } else {
+          next.targetName = typed;
+          next.nameAuto = false;
+        }
+      }
+      Object.assign(project, next, { updatedAt: nowIso() });
       await putItem(STORES.projects, project);
       return project;
     },
@@ -113,10 +157,11 @@ const useRetrosynStore = defineStore('retrosyn', {
     },
     async createRoute(projectId: string, name: string, description = ''): Promise<RouteRecord> {
       const now = nowIso();
+      const existingCount = this.routes.filter(item => item.projectId === projectId).length;
       const route: RouteRecord = {
         id: newId('rt'),
         projectId,
-        name: name.trim() || '路线 1',
+        name: name.trim() || `路线 ${existingCount + 1}`,
         description: description.trim() || undefined,
         creationMode: 'manual_step',
         createdAt: now,
@@ -144,13 +189,15 @@ const useRetrosynStore = defineStore('retrosyn', {
       const maxIndex = this.steps
         .filter(s => s.routeId === routeId)
         .reduce((max, s) => Math.max(max, s.stepIndex), 0);
+      const productSmiles = payload.productSmiles.trim();
+      const typedProductName = (payload.productName || '').trim();
       const step: Step = {
         id: newId('stp'),
         projectId: route.projectId,
         routeId,
         stepIndex: maxIndex + 1,
-        productSmiles: payload.productSmiles.trim(),
-        productName: payload.productName?.trim() || undefined,
+        productSmiles,
+        productName: ensureCompoundName(typedProductName, productSmiles) || undefined,
         reactantsJson: payload.reactantsJson || [],
         conditionsJson: null,
         status: 'draft',
@@ -165,7 +212,16 @@ const useRetrosynStore = defineStore('retrosyn', {
     async updateStep(id: string, patch: Partial<Step>): Promise<Step | undefined> {
       const step = this.steps.find(s => s.id === id);
       if (!step) return undefined;
-      Object.assign(step, patch, { updatedAt: nowIso() });
+      const next: Partial<Step> = { ...patch };
+      const smilesChanged = typeof patch.productSmiles === 'string' && patch.productSmiles.trim() !== step.productSmiles;
+      if (smilesChanged && patch.productName === undefined) {
+        next.productName = generateCompoundName(patch.productSmiles as string, step.productName) || step.productName;
+      }
+      if (patch.productName !== undefined) {
+        const activeSmiles = next.productSmiles ?? step.productSmiles;
+        next.productName = ensureCompoundName(patch.productName, activeSmiles) || undefined;
+      }
+      Object.assign(step, next, { updatedAt: nowIso() });
       await putItem(STORES.steps, step);
       return step;
     },
@@ -244,6 +300,48 @@ const useRetrosynStore = defineStore('retrosyn', {
       await deleteItem(STORES.notes, id);
       this.notes = this.notes.filter(n => n.id !== id);
     },
+    async saveReagent(payload: Omit<Reagent, 'id' | 'createdAt' | 'updatedAt'> & {
+      id?: string;
+      createdAt?: string;
+    }): Promise<Reagent> {
+      const existing = payload.id ? this.reagents.find(r => r.id === payload.id) : undefined;
+      const now = nowIso();
+      const smiles = payload.smiles?.trim() || undefined;
+      const typedName = payload.name.trim();
+      const smilesChanged = Boolean(existing && existing.smiles !== smiles);
+      const shouldAuto =
+        !typedName ||
+        isPlaceholderCompoundName(typedName, smiles) ||
+        Boolean(existing?.nameAuto && smilesChanged);
+      const finalName = shouldAuto ? ensureCompoundName(typedName, smiles) : typedName;
+      const reagent: Reagent = {
+        id: existing?.id || payload.id || newId('rgt'),
+        name: finalName || generateCompoundName(smiles, '未命名化合物'),
+        nameAuto: shouldAuto || undefined,
+        smiles,
+        cas: payload.cas?.trim() || undefined,
+        mw: payload.mw,
+        density: payload.density,
+        purity: payload.purity,
+        unit: payload.unit || 'mg',
+        role: payload.role,
+        note: payload.note,
+        location: payload.location?.trim() || undefined,
+        locationPhoto: payload.locationPhoto || undefined,
+        source: payload.source || existing?.source || 'manual',
+        createdAt: existing?.createdAt || payload.createdAt || now,
+        updatedAt: now
+      };
+      await putItem(STORES.reagents, reagent);
+      const index = this.reagents.findIndex(r => r.id === reagent.id);
+      if (index >= 0) this.reagents[index] = reagent;
+      else this.reagents.unshift(reagent);
+      return reagent;
+    },
+    async deleteReagent(id: string): Promise<void> {
+      await deleteItem(STORES.reagents, id);
+      this.reagents = this.reagents.filter(r => r.id !== id);
+    },
     async saveAnalysis(record: Omit<AnalysisRecord, 'id' | 'updatedAt'> & { id?: string }): Promise<AnalysisRecord> {
       const existing = this.analyses.find(
         a => a.scope === record.scope && a.targetId === record.targetId && a.module === record.module
@@ -274,13 +372,14 @@ const useRetrosynStore = defineStore('retrosyn', {
     async importAll(snapshot: BackupSnapshot): Promise<void> {
       await importSnapshot(snapshot);
       await this.init();
-      const [projects, routes, steps, experiments, notes, analyses] = await Promise.all([
+      const [projects, routes, steps, experiments, notes, analyses, reagents] = await Promise.all([
         listAll<Project>(STORES.projects),
         listAll<RouteRecord>(STORES.routes),
         listAll<Step>(STORES.steps),
         listAll<Experiment>(STORES.experiments),
         listAll<Note>(STORES.notes),
-        listAll<AnalysisRecord>(STORES.analyses)
+        listAll<AnalysisRecord>(STORES.analyses),
+        listAll<Reagent>(STORES.reagents)
       ]);
       this.projects = projects;
       this.routes = routes;
@@ -288,6 +387,7 @@ const useRetrosynStore = defineStore('retrosyn', {
       this.experiments = experiments;
       this.notes = notes;
       this.analyses = analyses;
+      this.reagents = reagents;
     },
     async seedDemo(): Promise<void> {
       await this.init();
@@ -317,6 +417,7 @@ const useRetrosynStore = defineStore('retrosyn', {
       this.experiments = [];
       this.notes = [];
       this.analyses = [];
+      this.reagents = [];
     },
     async clearDemo(): Promise<void> {
       await this.init();
@@ -334,6 +435,7 @@ const useRetrosynStore = defineStore('retrosyn', {
       this.experiments = await clean(STORES.experiments, this.experiments);
       this.notes = await clean(STORES.notes, this.notes);
       this.analyses = await clean(STORES.analyses, this.analyses);
+      this.reagents = await clean(STORES.reagents, this.reagents);
     }
   }
 });

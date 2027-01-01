@@ -6,6 +6,7 @@ import StructurePreview from '@/components/mol/StructurePreview.vue';
 import StoichTable from '@/components/StoichTable.vue';
 import { analyzeStepContext, followupContext } from '@/api/retrosyn';
 import { useRetrosynStore } from '@/stores/retrosyn';
+import { localMolecularInfo } from '@/utils/chemName';
 import type { StepConditions } from '@/local/types';
 
 const route = useRoute();
@@ -24,7 +25,20 @@ const experiments = computed(() =>
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 );
 
-const tab = ref<'conditions' | 'experiments' | 'analysis' | 'notes' | 'feasibility'>('conditions');
+type StepTab = 'conditions' | 'experiments' | 'analysis' | 'notes' | 'feasibility';
+const initialTab = String(route.query.tab || '') as StepTab;
+const tab = ref<StepTab>(
+  ['conditions', 'experiments', 'analysis', 'notes', 'feasibility'].includes(initialTab)
+    ? initialTab
+    : 'conditions'
+);
+const stepMeta = computed(() => {
+  const info = localMolecularInfo(step.value?.productSmiles || '');
+  const formula = info?.formula || '—';
+  const mw = info?.molecularWeight !== undefined ? info.molecularWeight : '—';
+  return `分子式 ${formula} · 分子量 ${mw}`;
+});
+
 const feasibility = computed(() =>
   store.analyses.find(
     item => item.scope === 'step' && item.targetId === stepId.value && item.module === 'forward_feasibility'
@@ -275,8 +289,8 @@ void store.init();
               <span class="chip">{{ step.status }}</span>
             </div>
           </div>
-          <div class="mono muted">
-            {{ step.productSmiles }}
+          <div class="caption">
+            {{ stepMeta }}
           </div>
         </div>
       </article>
@@ -378,6 +392,8 @@ void store.init();
         <StoichTable
           v-model="stoichRows"
           v-model:base-mmol="baseMmol"
+          :step-id="stepId"
+          :before-open="() => store.saveConditions(stepId, { ...conditions }).then(() => undefined)"
         />
         <div class="field">
           <label>条件备注</label>
@@ -726,6 +742,20 @@ void store.init();
 
 .spin {
   animation: spin 1s linear infinite;
+}
+
+@media (min-width: 1200px) {
+  .page {
+    max-width: 1120px;
+  }
+
+  .tabs {
+    width: fit-content;
+  }
+
+  .tabs__item {
+    flex: 0 0 auto;
+  }
 }
 
 @keyframes spin {

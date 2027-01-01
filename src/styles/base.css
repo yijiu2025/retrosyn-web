@@ -30,8 +30,11 @@
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Monaco, Consolas, monospace;
-  --safe-top: max(env(safe-area-inset-top, 0px), 24px);
-  --safe-bottom: max(env(safe-area-inset-bottom, 0px), 16px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --topbar-h: 56px;
+  --sidebar-w: 232px;
+  --gutter: 16px;
 
   /* 兼容旧组件变量 */
   --rs-bg: var(--bg);
@@ -133,7 +136,7 @@ a {
   text-decoration: none;
 }
 
-/* 隐藏滚动条 */
+/* 滚动条：手机端隐藏，桌面端保留细滚动条便于长页面浏览 */
 html,
 body,
 .scroll-area,
@@ -151,6 +154,30 @@ body::-webkit-scrollbar,
   display: none;
   width: 0;
   height: 0;
+}
+
+@media (min-width: 768px) {
+  .scroll-area {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  .scroll-area::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+  }
+  .scroll-area::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--border-strong);
+  }
+  .scroll-area::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+/* 键盘焦点可见 */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* 四档字号 */
@@ -209,8 +236,20 @@ body::-webkit-scrollbar,
   flex-direction: column;
   gap: 12px;
   width: 100%;
-  max-width: 1120px;
+  max-width: 1360px;
   margin: 0 auto;
+}
+
+@media (min-width: 768px) {
+  .page {
+    gap: 16px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .page {
+    gap: 20px;
+  }
 }
 .stack {
   display: flex;
@@ -270,6 +309,26 @@ body::-webkit-scrollbar,
 }
 .list-card:active {
   transform: scale(0.985);
+}
+
+@media (hover: hover) {
+  .glass-card,
+  .card,
+  .list-card {
+    transition:
+      border-color 0.16s ease,
+      box-shadow 0.16s ease,
+      transform 0.16s ease;
+  }
+  .glass-card:hover,
+  .card:hover {
+    border-color: var(--border-strong);
+  }
+  .list-card:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-1px);
+  }
 }
 .chem-box {
   display: flex;
@@ -667,6 +726,110 @@ body::-webkit-scrollbar,
 .slide-right-leave-to {
   transform: translateX(100%);
   opacity: 0.7;
+}
+
+/* 页面级空态：手机紧凑居中，宽屏容器化 */
+.page > .empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 240px;
+  padding: 36px 20px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 20px;
+  background: var(--surface-subtle);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --topbar-h: 60px;
+    --gutter: 24px;
+  }
+
+  .page > .empty {
+    min-height: 320px;
+    background: var(--surface);
+    border-style: solid;
+  }
+
+  .table-wrap {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+    overscroll-behavior-x: contain;
+  }
+}
+
+@media (min-width: 1200px) {
+  :root {
+    --safe-top: 0px;
+    --safe-bottom: 0px;
+    --topbar-h: 64px;
+    --gutter: 32px;
+  }
+
+  .scroll-area.is-settings .page {
+    max-width: 880px;
+  }
+}
+
+/* 全屏结构式画板（Teleport 到 body，需全局样式） */
+.structure-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+.structure-fullscreen__bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.structure-fullscreen__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 8px;
+}
+
+.structure-fullscreen__error {
+  flex-shrink: 0;
+  padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 8px);
+  color: var(--danger);
+  font-size: 12px;
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .structure-fullscreen__bar {
+    padding: 4px 16px;
+  }
+
+  .structure-fullscreen__body {
+    padding: 4px;
+  }
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 html.reduce-motion *,

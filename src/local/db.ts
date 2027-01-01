@@ -4,12 +4,13 @@ import type {
   Experiment,
   Note,
   Project,
+  Reagent,
   RouteRecord,
   Step
 } from './types';
 
 const DB_NAME = 'retrosyn-local';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const STORES = {
   projects: 'projects',
@@ -17,7 +18,8 @@ const STORES = {
   steps: 'steps',
   experiments: 'experiments',
   notes: 'notes',
-  analyses: 'analyses'
+  analyses: 'analyses',
+  reagents: 'reagents'
 } as const;
 
 type StoreName = (typeof STORES)[keyof typeof STORES];
@@ -100,13 +102,14 @@ function newId(prefix: string): string {
 }
 
 async function exportSnapshot(): Promise<BackupSnapshot> {
-  const [projects, routes, steps, experiments, notes, analyses] = await Promise.all([
+  const [projects, routes, steps, experiments, notes, analyses, reagents] = await Promise.all([
     listAll<Project>(STORES.projects),
     listAll<RouteRecord>(STORES.routes),
     listAll<Step>(STORES.steps),
     listAll<Experiment>(STORES.experiments),
     listAll<Note>(STORES.notes),
-    listAll<AnalysisRecord>(STORES.analyses)
+    listAll<AnalysisRecord>(STORES.analyses),
+    listAll<Reagent>(STORES.reagents)
   ]);
   return {
     formatVersion: '1',
@@ -116,7 +119,8 @@ async function exportSnapshot(): Promise<BackupSnapshot> {
     steps,
     experiments,
     notes,
-    analyses
+    analyses,
+    reagents
   };
 }
 
@@ -128,7 +132,8 @@ async function importSnapshot(snapshot: BackupSnapshot): Promise<void> {
     [STORES.steps, snapshot.steps || []],
     [STORES.experiments, snapshot.experiments || []],
     [STORES.notes, snapshot.notes || []],
-    [STORES.analyses, snapshot.analyses || []]
+    [STORES.analyses, snapshot.analyses || []],
+    [STORES.reagents, snapshot.reagents || []]
   ];
   for (const [name, items] of stores) {
     await clearStore(name);

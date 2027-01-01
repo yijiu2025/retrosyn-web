@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Atom } from '@lucide/vue';
 import SmilesDrawer from 'smiles-drawer';
 import { depictStructure } from '@/api/retrosyn';
@@ -7,13 +7,21 @@ import { depictStructure } from '@/api/retrosyn';
 const props = defineProps<{
   smiles: string;
   compact?: boolean;
+  /** 大字号渲染，用于项目卡片等需要清晰辨识结构式的场景 */
+  crisp?: boolean;
 }>();
 
 const svgDataUrl = ref('');
 const loading = ref(false);
 const failed = ref(false);
+let themeObserver: MutationObserver | null = null;
 
 const imgSrc = computed(() => svgDataUrl.value);
+
+function currentTheme(): 'light' | 'dark' {
+  const root = document.documentElement;
+  return root.dataset.theme === 'dark' || root.classList.contains('dark') ? 'dark' : 'light';
+}
 
 function toDataUrl(svg: string): string {
   const bytes = new TextEncoder().encode(svg);
@@ -28,7 +36,7 @@ function serializeSvg(svg: SVGSVGElement): string {
   return new XMLSerializer().serializeToString(clone);
 }
 
-function drawLocal(smiles: string): Promise<string> {
+function drawLocal(smiles: string, theme: 'light' | 'dark'): Promise<string> {
   return new Promise((resolve, reject) => {
     try {
       SmilesDrawer.parse(
@@ -41,10 +49,10 @@ function drawLocal(smiles: string): Promise<string> {
               padding: 12,
               compactDrawing: true,
               terminalCarbons: false,
-              fontSizeLarge: 11,
-              fontSizeSmall: 8
+              fontSizeLarge: props.crisp ? 16 : 11,
+              fontSizeSmall: props.crisp ? 11 : 8
             });
-            const svgEl = drawer.draw(tree, null, 'light', false);
+            const svgEl = drawer.draw(tree, null, theme, false);
             if (!svgEl) {
               reject(new Error('empty svg'));
               return;
@@ -69,7 +77,8 @@ async function load(): Promise<void> {
     svgDataUrl.value = '';
     return;
   }
-  const cacheKey = `${smiles}::${props.compact ? 'c' : 'f'}`;
+  const theme = currentTheme();
+  const cacheKey = `${smiles}::${props.compact ? 'c' : 'f'}::${props.crisp ? 'h' : 'n'}::${theme}`;
   const cached = svgCache.get(cacheKey);
   if (cached) {
     svgDataUrl.value = cached;
@@ -77,7 +86,7 @@ async function load(): Promise<void> {
   }
   loading.value = true;
   try {
-    const local = await drawLocal(smiles);
+    const local = await drawLocal(smiles, theme);
     svgCache.set(cacheKey, local);
     svgDataUrl.value = local;
   } catch {
@@ -99,12 +108,27 @@ async function load(): Promise<void> {
 }
 
 watch(
-  () => [props.smiles, props.compact],
+  () => [props.smiles, props.compact, props.crisp],
   () => {
     void load();
   },
   { immediate: true }
 );
+
+onMounted(() => {
+  themeObserver = new MutationObserver(() => {
+    void load();
+  });
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme', 'class']
+  });
+});
+
+onUnmounted(() => {
+  themeObserver?.disconnect();
+  themeObserver = null;
+});
 </script>
 
 <script lang="ts">

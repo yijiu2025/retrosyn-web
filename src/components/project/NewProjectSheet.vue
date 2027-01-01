@@ -15,6 +15,7 @@ import { ocrImage, parseStructure } from '@/api/retrosyn';
 import { ApiError } from '@/api/http/client';
 import { useRetrosynStore } from '@/stores/retrosyn';
 import { graphToSmiles, parseMolBlock } from '@/utils/mol';
+import { generateCompoundName, localMolecularInfo } from '@/utils/chemName';
 import type { Project } from '@/local/types';
 
 const props = defineProps<{ open: boolean }>();
@@ -165,6 +166,15 @@ function isClientError(err: unknown): boolean {
   return err instanceof ApiError && err.code >= 400 && err.code < 500;
 }
 
+/** 目标名称留空时根据结构式自动生成（不覆盖用户已填写的名称） */
+function applyAutoTargetName(): void {
+  const structure = targetSmiles.value.trim();
+  if (!structure) return;
+  if (targetName.value.trim()) return;
+  const generated = generateCompoundName(structure);
+  if (generated) targetName.value = generated;
+}
+
 async function parseAndPreview(rawInput?: string): Promise<boolean> {
   const raw = (rawInput ?? targetSmiles.value).trim();
   parseError.value = '';
@@ -177,17 +187,24 @@ async function parseAndPreview(rawInput?: string): Promise<boolean> {
     const res = await parseStructure(raw);
     if (!res.ok) throw new Error(res.error || '结构无法解析');
     targetSmiles.value = res.canonical_smiles || res.smiles || raw;
-    formula.value = res.formula || '';
-    molecularWeight.value = res.molecular_weight;
+    formula.value = res.formula || localMolecularInfo(targetSmiles.value)?.formula || '';
+    molecularWeight.value = res.molecular_weight ?? localMolecularInfo(targetSmiles.value)?.molecularWeight;
     parseStatus.value = 'ok';
+    applyAutoTargetName();
     return true;
   } catch (err) {
     const message = err instanceof Error ? err.message : '结构解析失败';
     // 离线/未登录时保留本地 SMILES；服务端明确判定非法（4xx）时不放行
     if (!isClientError(err) || (err instanceof ApiError && (err.code === 401 || err.code === 403))) {
       targetSmiles.value = raw;
+      const localInfo = localMolecularInfo(raw);
+      if (localInfo) {
+        formula.value = localInfo.formula;
+        molecularWeight.value = localInfo.molecularWeight;
+      }
       parseStatus.value = 'offline';
-      parseError.value = `${message}；已保留本地 SMILES，联网后可重新规范化`;
+      parseError.value = `${message}；已保留本地 SMILES，分子式 / 分子量按本地规则估算`;
+      applyAutoTargetName();
       return true;
     }
     parseStatus.value = 'idle';
@@ -303,7 +320,7 @@ async function createProject(): Promise<void> {
       smiles = targetSmiles.value.trim();
     }
     const project = await store.createProject({
-      name: projectName.value.trim() || targetName.value.trim() || smiles,
+      name: projectName.value.trim() || targetName.value.trim() || generateCompoundName(smiles),
       targetSmiles: smiles,
       targetName: targetName.value,
       targetCas: targetCas.value,
@@ -531,7 +548,7 @@ async function createProject(): Promise<void> {
             <input
               v-model="targetName"
               class="input"
-              placeholder="例如：阿司匹林"
+              placeholder="留空则根据结构式自动命名，例如：阿司匹林"
             >
           </div>
           <div
@@ -576,6 +593,10 @@ async function createProject(): Promise<void> {
               v-if="molecularWeight"
               class="chip"
             >MW {{ molecularWeight }}</span>
+            <span
+              v-if="targetSmiles"
+              class="chip chip--primary"
+            >自动命名：{{ generateCompoundName(targetSmiles) }}</span>
           </div>
           <div
             v-if="parseError"
@@ -686,51 +707,6 @@ async function createProject(): Promise<void> {
   background: var(--surface-subtle);
 }
 
-.structure-fullscreen {
-  position: fixed;
-  inset: 0;
-  z-index: 220;
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-}
-
-.structure-fullscreen__bar {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.structure-fullscreen__body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  padding: 8px;
-}
-
-.structure-fullscreen__error {
-  flex-shrink: 0;
-  padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 8px);
-  color: var(--danger);
-  font-size: 12px;
-}
-
-@media (orientation: landscape) and (max-height: 560px) {
-  .structure-fullscreen__bar {
-    padding: 4px 16px;
-  }
-
-  .structure-fullscreen__body {
-    padding: 4px;
-  }
-}
-
 .sheet-backdrop {
   position: fixed;
   inset: 0;
@@ -788,16 +764,6 @@ async function createProject(): Promise<void> {
   white-space: pre-wrap;
   font-family: inherit;
   font-size: var(--rs-font-body);
-}
-
-.spin {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 @media (min-width: 640px) {

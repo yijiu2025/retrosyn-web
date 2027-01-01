@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ChevronRight, Copy, LoaderCircle, Plus, Share2, Sparkles } from '@lucide/vue';
+import { ChevronRight, Copy, ImageDown, Link2, LoaderCircle, Plus, Sparkles } from '@lucide/vue';
+import StructurePicker from '@/components/mol/StructurePicker.vue';
+import StructurePreview from '@/components/mol/StructurePreview.vue';
+import RouteSearchPanel from '@/components/project/RouteSearchPanel.vue';
+import ShareImageSheet from '@/components/share/ShareImageSheet.vue';
 import { cancelJob, createShare, getJob, submitJob, type JobRecord } from '@/api/retrosyn';
 import { useRetrosynStore } from '@/stores/retrosyn';
 import { useUiStore } from '@/stores/ui';
+import { generateCompoundName } from '@/utils/chemName';
+import type { ShareSpec } from '@/utils/shareImage';
+import type { StructurePick } from '@/utils/structurePick';
 
 const route = useRoute();
 const router = useRouter();
@@ -22,31 +29,111 @@ const steps = computed(() =>
 const viewMode = ref<'chain' | 'tree' | 'net'>('chain');
 const showCreate = ref(false);
 const productName = ref('');
+const productNameTouched = ref(false);
 const productSmiles = ref('');
+const productPickSource = ref<'library' | 'draw' | 'photo'>('library');
 const error = ref('');
 const firstStep = computed(() => steps.value[0]);
+
+/** 添加步骤：选择产物结构（从库里搜 / 画结构式 / 拍照识别） */
+function onProductPicked(pick: StructurePick): void {
+  error.value = '';
+  productSmiles.value = pick.smiles;
+  productPickSource.value = pick.source;
+  if (pick.source === 'draw') {
+    if (!productNameTouched.value) {
+      productName.value = generateCompoundName(pick.smiles);
+    }
+    return;
+  }
+  if (pick.name) {
+    productName.value = pick.name;
+    productNameTouched.value = false;
+  } else if (!productName.value.trim()) {
+    productName.value = generateCompoundName(pick.smiles);
+  }
+}
+
+function stepLabel(step: { productName?: string; productSmiles: string }): string {
+  return stepShareName(step);
+}
 const precursorNames = computed(() =>
   (firstStep.value?.reactantsJson || []).map(item =>
     typeof item.name === 'string' && item.name
       ? item.name
-      : typeof item.smiles === 'string'
-        ? item.smiles
+      : typeof item.smiles === 'string' && item.smiles.trim()
+        ? generateCompoundName(item.smiles.trim())
         : '前体'
   )
 );
 
 const aiOpen = ref(false);
 const aiSmiles = ref('');
+const aiPickOpen = ref(false);
 const aiJob = ref<JobRecord | null>(null);
 const aiBusy = ref(false);
 const aiError = ref('');
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
+
+const multiOpen = ref(false);
+const multiNotice = ref('');
 
 const shareBusy = ref(false);
 const shareError = ref('');
 const shareLink = ref('');
 const shareExpiresAt = ref('');
 const shareCopied = ref(false);
+const linkPanelOpen = ref(false);
+
+/* ---------- 图片分享（路线卡片） ---------- */
+const imageShareOpen = ref(false);
+const imageShareSpec = ref<ShareSpec | null>(null);
+
+function stepShareName(step: { productName?: string; productSmiles: string }): string {
+  const typed = (step.productName || '').trim();
+  if (typed) return typed;
+  return generateCompoundName(step.productSmiles) || '未命名产物';
+}
+
+function openRouteImageShare(): void {
+  imageShareSpec.value = {
+    kind: 'route',
+    route: {
+      projectName: project.value?.name,
+      routeName: currentRoute.value?.name || '合成路线',
+      description: currentRoute.value?.description,
+      targetName: project.value?.targetName || project.value?.name,
+      targetSmiles: project.value?.targetSmiles,
+      targetCas: project.value?.targetCas,
+      steps: steps.value.map(step => ({
+        index: step.stepIndex,
+        name: stepShareName(step),
+        smiles: step.productSmiles,
+        reactants: (step.reactantsJson || [])
+          .map(item => {
+            if (typeof item.name === 'string' && item.name.trim()) return item.name.trim();
+            if (typeof item.smiles === 'string' && item.smiles.trim()) {
+              return generateCompoundName(item.smiles.trim());
+            }
+            return '';
+          })
+          .filter(Boolean)
+      }))
+    }
+  };
+  imageShareOpen.value = true;
+}
+
+function closeRouteImageShare(): void {
+  imageShareOpen.value = false;
+}
+
+function openLinkShare(): void {
+  linkPanelOpen.value = !linkPanelOpen.value;
+  shareError.value = '';
+  shareLink.value = '';
+  if (linkPanelOpen.value) void shareRoute();
+}
 
 const originLabels: Record<string, string> = {
   manual: '手动添加',
@@ -127,7 +214,7 @@ function openStep(stepId: string): void {
 async function createStep(): Promise<void> {
   error.value = '';
   if (!productSmiles.value.trim()) {
-    error.value = '请填写产物 SMILES';
+    error.value = '请先选择或绘制产物结构式';
     return;
   }
   try {
@@ -136,12 +223,21 @@ async function createStep(): Promise<void> {
       productSmiles: productSmiles.value
     });
     productName.value = '';
+    productNameTouched.value = false;
     productSmiles.value = '';
+    productPickSource.value = 'library';
     showCreate.value = false;
     openStep(step.id);
   } catch (err) {
     error.value = err instanceof Error ? err.message : '创建步骤失败';
   }
+}
+
+/** AI 单步分析：通过库 / 画板 / 拍照更换目标产物结构 */
+function onAiStructurePicked(pick: StructurePick): void {
+  aiError.value = '';
+  aiSmiles.value = pick.smiles;
+  aiPickOpen.value = false;
 }
 
 function stopPolling(): void {
@@ -160,6 +256,20 @@ function openAi(): void {
   }
 }
 
+function defaultTargetSmiles(): string {
+  return project.value?.targetSmiles || steps.value[steps.value.length - 1]?.productSmiles || '';
+}
+
+function openMulti(): void {
+  multiNotice.value = '';
+  aiOpen.value = false;
+  multiOpen.value = true;
+}
+
+function onMultiAdopted(count: number): void {
+  multiNotice.value = `已采用路线，新增 ${count} 个步骤`;
+}
+
 async function pollJob(publicId: string): Promise<void> {
   stopPolling();
   try {
@@ -169,6 +279,8 @@ async function pollJob(publicId: string): Promise<void> {
       aiBusy.value = false;
       if (job.status === 'failed') {
         aiError.value = job.errorText || '预测失败';
+      } else if (job.status === 'done' && job.resultExpired && !aiJob.value?.resultJson?.reactions?.length) {
+        aiError.value = '本次结果已超过保留时间并被清除，请重新预测';
       }
       return;
     }
@@ -183,7 +295,7 @@ async function startPredict(): Promise<void> {
   aiError.value = '';
   aiJob.value = null;
   if (!aiSmiles.value.trim()) {
-    aiError.value = '请填写目标产物 SMILES';
+    aiError.value = '当前没有可预测的目标产物结构，请先选择或绘制结构';
     return;
   }
   aiBusy.value = true;
@@ -240,14 +352,31 @@ watch(
   val => {
     if (val === '1') {
       aiOpen.value = true;
-      aiSmiles.value =
-        project.value?.targetSmiles || steps.value[steps.value.length - 1]?.productSmiles || '';
+      aiSmiles.value = defaultTargetSmiles();
     }
   },
   { immediate: true }
 );
 
+watch(
+  () => route.query.multi,
+  val => {
+    if (val === '1') multiOpen.value = true;
+  },
+  { immediate: true }
+);
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape') return;
+  if (imageShareOpen.value) {
+    imageShareOpen.value = false;
+    return;
+  }
+  if (linkPanelOpen.value) linkPanelOpen.value = false;
+}
+
 onMounted(async () => {
+  window.addEventListener('keydown', onKeydown);
   await store.init();
   if (aiOpen.value && !aiSmiles.value) {
     aiSmiles.value =
@@ -255,7 +384,11 @@ onMounted(async () => {
   }
 });
 
-onUnmounted(stopPolling);
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown);
+  stopPolling();
+  imageShareOpen.value = false;
+});
 </script>
 
 <template>
@@ -279,13 +412,30 @@ onUnmounted(stopPolling);
         <span class="caption">{{ steps.length }} 个步骤 · 从目标产物向原料逐步逆推</span>
         <div class="row row--wrap">
           <button
+            class="btn btn--sm btn--primary"
+            type="button"
+            @click="openRouteImageShare"
+          >
+            <ImageDown :size="14" />
+            分享图片
+          </button>
+          <button
             class="btn btn--sm"
             type="button"
             :disabled="shareBusy"
-            @click="shareRoute"
+            @click="openLinkShare"
           >
-            <Share2 :size="14" />
-            {{ shareBusy ? '生成中…' : '分享路线' }}
+            <Link2 :size="14" />
+            {{ shareBusy ? '生成链接…' : '分享链接' }}
+          </button>
+          <button
+            class="btn btn--sm"
+            :class="{ 'btn--primary': multiOpen }"
+            type="button"
+            @click="openMulti"
+          >
+            <Sparkles :size="14" />
+            AI 多步搜索
           </button>
           <button
             class="btn btn--sm"
@@ -297,7 +447,7 @@ onUnmounted(stopPolling);
             AI 单步分析
           </button>
           <button
-            class="btn btn--primary btn--sm"
+            class="btn btn--sm"
             type="button"
             @click="showCreate = !showCreate"
           >
@@ -335,19 +485,24 @@ onUnmounted(stopPolling);
       </div>
 
       <div
-        v-if="shareError || shareLink"
+        v-if="linkPanelOpen"
         class="glass-card stack"
       >
         <div class="row row--between">
-          <strong>路线分享（7 天有效）</strong>
+          <strong>路线只读链接（7 天有效）</strong>
           <button
-            v-if="shareLink"
             class="btn btn--ghost btn--sm"
             type="button"
-            @click="shareLink = ''"
+            @click="linkPanelOpen = false"
           >
             关闭
           </button>
+        </div>
+        <div
+          v-if="shareBusy"
+          class="caption"
+        >
+          正在生成分享链接…
         </div>
         <div
           v-if="shareError"
@@ -392,12 +547,42 @@ onUnmounted(stopPolling);
           </button>
         </div>
         <div class="field">
-          <label>目标产物 SMILES</label>
-          <input
-            v-model="aiSmiles"
-            class="input mono"
-            placeholder="CC(=O)Oc1ccccc1C(=O)O"
+          <label>待预测的目标产物结构</label>
+          <div
+            v-if="aiSmiles"
+            class="route-ai-structure"
           >
+            <div class="route-ai-structure__thumb">
+              <StructurePreview
+                :smiles="aiSmiles"
+                crisp
+              />
+            </div>
+            <div class="stack-sm route-ai-structure__text">
+              <strong>{{ generateCompoundName(aiSmiles) || '目标产物' }}</strong>
+              <span class="caption">默认取项目目标产物 / 上一步产物</span>
+            </div>
+          </div>
+          <div
+            v-else
+            class="caption"
+          >
+            当前项目还没有目标产物结构，请先选择或绘制。
+          </div>
+          <div class="row row--wrap">
+            <button
+              class="btn btn--sm"
+              type="button"
+              @click="aiPickOpen = !aiPickOpen"
+            >
+              {{ aiPickOpen ? '收起结构选择' : '更换产物结构' }}
+            </button>
+          </div>
+          <StructurePicker
+            v-if="aiPickOpen"
+            :current-smiles="aiSmiles"
+            @select="onAiStructurePicked"
+          />
         </div>
         <div class="row row--wrap">
           <button
@@ -482,7 +667,12 @@ onUnmounted(stopPolling);
           v-else-if="aiJob?.status === 'done'"
           class="empty"
         >
-          没有返回候选结果
+          <template v-if="aiJob.resultExpired">
+            本次结果已超过保留时间并被清除，请重新预测
+          </template>
+          <template v-else>
+            没有返回候选结果
+          </template>
         </div>
       </div>
 
@@ -496,16 +686,28 @@ onUnmounted(stopPolling);
           <input
             v-model="productName"
             class="input"
-            placeholder="例如：中间体 A"
+            placeholder="留空则根据结构式自动命名，例如：中间体 A"
+            @input="productNameTouched = true"
           >
         </div>
         <div class="field">
-          <label>产物 SMILES *</label>
-          <input
-            v-model="productSmiles"
-            class="input mono"
-            placeholder="CC(=O)Oc1ccccc1C(=O)O"
+          <label>产物结构式（从库里搜 / 画 / 拍照）</label>
+          <StructurePicker
+            :current-smiles="productSmiles"
+            :current-name="productName"
+            :initial-source="productPickSource"
+            @select="onProductPicked"
+          />
+          <div
+            v-if="productSmiles"
+            class="route-step-preview"
           >
+            <StructurePreview
+              :smiles="productSmiles"
+              crisp
+            />
+            <span class="caption">已选择本步产物结构{{ productName ? `：${productName}` : '' }}</span>
+          </div>
         </div>
         <div
           v-if="error"
@@ -546,7 +748,7 @@ onUnmounted(stopPolling);
             style="min-height: 180px; padding: 16px; text-align: center"
           >
             <span class="chip chip--primary">
-              {{ firstStep?.productName || project?.targetName || '目标产物' }}
+              {{ firstStep ? stepLabel(firstStep) : project?.targetName || '目标产物' }}
             </span>
             <span class="t-12 muted">
               {{ firstStep?.conditionsJson?.solvent || '条件未填写' }}
@@ -599,7 +801,7 @@ onUnmounted(stopPolling);
               <span class="route-net__node route-net__node--accent">步骤 1</span>
               <span class="route-net__arrow">→</span>
               <span class="route-net__node route-net__node--target">
-                {{ firstStep?.productName || project?.targetName || '产物' }}
+                {{ firstStep ? stepLabel(firstStep) : project?.targetName || '产物' }}
               </span>
             </div>
           </div>
@@ -631,13 +833,12 @@ onUnmounted(stopPolling);
               style="gap: 6px; text-align: left; min-width: 0; flex: 1"
             >
               <div class="row row--between row--wrap">
-                <strong>{{ step.productName || '未命名产物' }}</strong>
+                <strong>{{ stepLabel(step) }}</strong>
                 <div class="row">
                   <span class="chip chip--primary">{{ originLabels[step.origin] || step.origin }}</span>
                   <span class="chip">{{ statusLabels[step.status] || step.status }}</span>
                 </div>
               </div>
-              <span class="mono muted">{{ step.productSmiles }}</span>
               <span
                 v-if="step.reactantsJson?.length"
                 class="caption"
@@ -653,6 +854,27 @@ onUnmounted(stopPolling);
           </button>
         </div>
       </div>
+
+      <div
+        v-if="multiNotice"
+        class="success-text"
+      >
+        {{ multiNotice }}
+      </div>
+
+      <RouteSearchPanel
+        :open="multiOpen"
+        :route-id="routeId"
+        :initial-smiles="defaultTargetSmiles()"
+        @close="multiOpen = false"
+        @adopted="onMultiAdopted"
+      />
+
+      <ShareImageSheet
+        :open="imageShareOpen"
+        :spec="imageShareSpec"
+        @close="closeRouteImageShare"
+      />
     </template>
   </section>
 </template>
@@ -753,8 +975,77 @@ onUnmounted(stopPolling);
   font-size: 18px;
 }
 
+.route-step-preview,
+.route-ai-structure {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--chem-bg);
+}
+
+.route-step-preview {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.route-step-preview :deep(.structure-preview) {
+  min-height: 120px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.route-ai-structure__thumb {
+  width: 84px;
+  height: 60px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.route-ai-structure__thumb :deep(.structure-preview) {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.route-ai-structure__thumb :deep(.structure-preview__img) {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.route-ai-structure__text {
+  gap: 2px;
+  min-width: 0;
+}
+
 .spin {
   animation: spin 1s linear infinite;
+}
+
+@media (min-width: 1200px) {
+  .page {
+    max-width: 980px;
+  }
+
+  .tabs-bar {
+    width: fit-content;
+  }
+
+  .tab-btn {
+    flex: 0 0 auto;
+    min-width: 96px;
+  }
 }
 
 @keyframes spin {

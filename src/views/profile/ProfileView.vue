@@ -9,6 +9,7 @@ import {
   Download,
   Info,
   LogOut,
+  Boxes,
   Palette,
   RefreshCw,
   Server,
@@ -41,8 +42,10 @@ const cloudError = ref('');
 
 const menuItems = [
   { name: 'settingsServer', label: '服务器与同步', icon: Server },
+  { name: 'settingsModel', label: '模型设置', icon: Boxes },
+  { name: 'settingsMyDevices', label: '我的模型设备', icon: Cpu },
   { name: 'settingsCompute', label: '推理服务', icon: Cpu },
-  { name: 'settingsProvider', label: '我的算力节点', icon: Sparkles },
+  { name: 'settingsProvider', label: '算力贡献与节点', icon: Sparkles },
   { name: 'settingsLlm', label: 'LLM 配置', icon: Sparkles },
   { name: 'settingsAppearance', label: '外观与交互', icon: Palette },
   { name: 'settingsNotifications', label: '通知', icon: Bell },

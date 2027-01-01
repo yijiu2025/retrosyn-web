@@ -1,17 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
-import { Pencil, Plus, Search, Trash2 } from '@lucide/vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { MoreHorizontal, Pencil, Plus, Search, Trash2 } from '@lucide/vue';
 import { useRetrosynStore } from '@/stores/retrosyn';
-import { useUiStore } from '@/stores/ui';
+import type { Note } from '@/local/types';
 
+const router = useRouter();
 const store = useRetrosynStore();
-const ui = useUiStore();
 const keyword = ref('');
-const editingId = ref<string | null>(null);
-const showEditor = ref(false);
-const title = ref('');
-const contentMd = ref('');
-const tagsText = ref('');
+const menuNote = ref<Note | null>(null);
+const menuPos = ref({ top: 0, right: 0 });
 
 const filtered = computed(() => {
   const q = keyword.value.trim().toLowerCase();
@@ -25,53 +23,56 @@ const filtered = computed(() => {
 });
 
 function startCreate(): void {
-  editingId.value = null;
-  title.value = '';
-  contentMd.value = '';
-  tagsText.value = '';
-  showEditor.value = true;
+  void router.push({ name: 'noteNew' });
 }
 
-function startEdit(id: string): void {
-  const note = store.notes.find(item => item.id === id);
-  if (!note) return;
-  editingId.value = note.id;
-  title.value = note.title;
-  contentMd.value = note.contentMd;
-  tagsText.value = note.tags.join(', ');
-  showEditor.value = true;
+function openDetail(id: string): void {
+  void router.push({ name: 'noteDetail', params: { noteId: id } });
 }
 
-async function save(): Promise<void> {
-  if (!title.value.trim() && !contentMd.value.trim()) return;
-  await store.saveNote({
-    id: editingId.value || undefined,
-    title: title.value || '未命名笔记',
-    contentMd: contentMd.value,
-    tags: tagsText.value
-      .split(/[,，]/)
-      .map(tag => tag.trim())
-      .filter(Boolean)
-  });
-  showEditor.value = false;
+function closeMenu(): void {
+  menuNote.value = null;
 }
 
-async function remove(id: string, noteTitle: string, event: Event): Promise<void> {
+function openMenu(note: Note, event: Event): void {
   event.stopPropagation();
-  if (!window.confirm(`确认删除笔记「${noteTitle}」？`)) return;
-  await store.deleteNote(id);
-  if (editingId.value === id) showEditor.value = false;
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  const menuHeight = 94;
+  const spaceBelow = window.innerHeight - rect.bottom;
+  const openUp = spaceBelow < menuHeight + 12 && rect.top > spaceBelow;
+  menuNote.value = note;
+  menuPos.value = {
+    top: openUp ? Math.max(8, rect.top - menuHeight - 6) : rect.bottom + 6,
+    right: Math.max(8, window.innerWidth - rect.right)
+  };
 }
 
-watch(
-  () => ui.newNoteTick,
-  () => {
-    startCreate();
-  }
-);
+function editNote(note: Note): void {
+  closeMenu();
+  void router.push({ name: 'noteEdit', params: { noteId: note.id } });
+}
+
+async function remove(note: Note): Promise<void> {
+  closeMenu();
+  if (!window.confirm(`确认删除笔记「${note.title}」？`)) return;
+  await store.deleteNote(note.id);
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') closeMenu();
+}
 
 onMounted(() => {
+  window.addEventListener('scroll', closeMenu, true);
+  window.addEventListener('resize', closeMenu);
+  window.addEventListener('keydown', onKeydown);
   void store.init();
+});
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', closeMenu, true);
+  window.removeEventListener('resize', closeMenu);
+  window.removeEventListener('keydown', onKeydown);
 });
 </script>
 
@@ -89,56 +90,6 @@ onMounted(() => {
       >
     </div>
 
-    <form
-      v-if="showEditor"
-      class="glass-card stack"
-      @submit.prevent="save"
-    >
-      <div class="row row--between">
-        <strong>{{ editingId ? '编辑笔记' : '新建笔记' }}</strong>
-      </div>
-      <div class="field">
-        <label>标题</label>
-        <input
-          v-model="title"
-          class="input"
-          placeholder="例如：NaH 投料注意事项"
-        >
-      </div>
-      <div class="field">
-        <label>正文（Markdown）</label>
-        <textarea
-          v-model="contentMd"
-          class="textarea"
-          rows="8"
-          placeholder="记录你的经验…"
-        />
-      </div>
-      <div class="field">
-        <label>标签（逗号分隔）</label>
-        <input
-          v-model="tagsText"
-          class="input"
-          placeholder="投料, 安全"
-        >
-      </div>
-      <div class="row">
-        <button
-          class="btn btn--primary"
-          type="submit"
-        >
-          保存
-        </button>
-        <button
-          class="btn btn--ghost"
-          type="button"
-          @click="showEditor = false"
-        >
-          取消
-        </button>
-      </div>
-    </form>
-
     <div
       v-if="filtered.length === 0"
       class="empty"
@@ -154,92 +105,186 @@ onMounted(() => {
         写第一篇笔记
       </button>
     </div>
+
     <div
       v-else
-      class="notes-grid"
+      class="notes-list"
     >
       <article
         v-for="note in filtered"
         :key="note.id"
-        class="list-card note-card"
+        class="note-row"
         role="button"
         tabindex="0"
-        @click="startEdit(note.id)"
-        @keyup.enter="startEdit(note.id)"
+        @click="openDetail(note.id)"
+        @keyup.enter="openDetail(note.id)"
       >
-        <div
-          class="stack"
-          style="gap: 8px; width: 100%"
+        <strong class="note-row__title">{{ note.title }}</strong>
+        <button
+          class="note-row__more"
+          type="button"
+          aria-label="更多操作"
+          @click="openMenu(note, $event)"
         >
-          <div class="row row--between">
-            <strong class="note-card__title">{{ note.title }}</strong>
-            <div class="row">
-              <span class="btn btn--ghost btn--sm note-card__edit-hint">
-                <Pencil :size="13" />
-              </span>
-              <button
-                class="btn btn--ghost btn--sm btn--danger"
-                type="button"
-                aria-label="删除笔记"
-                @click="remove(note.id, note.title, $event)"
-              >
-                <Trash2 :size="14" />
-              </button>
-            </div>
-          </div>
-          <p class="note-content">
-            {{ note.contentMd }}
-          </p>
-          <div class="row row--between row--wrap">
-            <div class="row row--wrap">
-              <span
-                v-for="tag in note.tags"
-                :key="tag"
-                class="chip chip--primary"
-              >#{{ tag }}</span>
-            </div>
-            <span class="caption">{{ new Date(note.updatedAt).toLocaleString() }}</span>
-          </div>
-        </div>
+          <MoreHorizontal :size="18" />
+        </button>
       </article>
     </div>
+
+    <Teleport to="body">
+      <template v-if="menuNote">
+        <div
+          class="card-menu-backdrop"
+          @click="closeMenu"
+        />
+        <div
+          class="card-menu"
+          :style="{ top: `${menuPos.top}px`, right: `${menuPos.right}px` }"
+          role="menu"
+        >
+          <button
+            class="card-menu__item"
+            type="button"
+            role="menuitem"
+            @click="editNote(menuNote)"
+          >
+            <Pencil :size="16" />
+            <span>编辑笔记</span>
+          </button>
+          <div class="card-menu__divider" />
+          <button
+            class="card-menu__item card-menu__item--danger"
+            type="button"
+            role="menuitem"
+            @click="remove(menuNote)"
+          >
+            <Trash2 :size="16" />
+            <span>删除笔记</span>
+          </button>
+        </div>
+      </template>
+    </Teleport>
   </section>
 </template>
 
 <style scoped>
-.notes-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-}
-
-.note-card {
-  align-items: flex-start;
-}
-
-.note-card__title {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.note-card__edit-hint {
-  pointer-events: none;
-  color: var(--rs-muted);
-}
-
-.note-content {
-  margin: 0;
-  color: var(--rs-text-secondary);
-  white-space: pre-wrap;
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
+.notes-list {
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 
-@media (min-width: 720px) {
-  .notes-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.note-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.note-row:last-child {
+  border-bottom: 0;
+}
+
+.note-row:hover {
+  background: var(--surface-subtle);
+}
+
+.note-row__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-row__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.note-row__more:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.card-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 89;
+}
+
+.card-menu {
+  position: fixed;
+  z-index: 90;
+  width: 152px;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--glass-strong);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  animation: menu-pop 0.14s ease;
+}
+
+.card-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card-menu__item:hover {
+  background: var(--surface-subtle);
+}
+
+.card-menu__item--danger {
+  color: var(--danger);
+}
+
+.card-menu__divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 </style>

@@ -4,12 +4,16 @@
  * 按计划使用现有 Ketcher/Indigo WASM 库，不再自研 SVG 编辑器。
  * ketcher-standalone 的 WASM 内联在 worker 中，必须动态 import 懒加载。
  */
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { LoaderCircle, RotateCcw } from '@lucide/vue';
 import type { Ketcher } from 'ketcher-core';
 import type { Root } from 'react-dom/client';
 
-defineProps<{ fullscreen?: boolean }>();
+const props = defineProps<{
+  fullscreen?: boolean;
+  /** 画板就绪后自动载入的初始结构（SMILES 或 Molfile） */
+  initialSmiles?: string;
+}>();
 
 const host = ref<HTMLDivElement | null>(null);
 const status = ref<'loading' | 'ready' | 'error'>('loading');
@@ -75,13 +79,41 @@ async function whenReady(): Promise<Ketcher> {
 function retry(): void {
   status.value = 'loading';
   errMsg.value = '';
+  initialApplied = false;
   void boot()
     .then(() => whenReady())
+    .then(() => applyInitial())
     .catch(() => {});
 }
 
+let initialApplied = false;
+
+async function applyInitial(): Promise<void> {
+  if (initialApplied) return;
+  const input = (props.initialSmiles || '').trim();
+  if (!input) return;
+  initialApplied = true;
+  try {
+    const k = await whenReady();
+    await k.setMolecule(input, { needZoom: true });
+  } catch {
+    initialApplied = false;
+    errMsg.value = '初始结构载入失败，可重新打开画板重试';
+  }
+}
+
+watch(
+  () => props.initialSmiles,
+  () => {
+    if (status.value === 'ready') void applyInitial();
+  }
+);
+
 onMounted(() => {
-  void boot().catch(() => {});
+  void boot()
+    .then(() => whenReady())
+    .then(() => applyInitial())
+    .catch(() => {});
 });
 
 onBeforeUnmount(() => {

@@ -21,14 +21,46 @@ class ApiError extends Error {
   }
 }
 
+function readCsrfCookie(): string | null {
+  const match = document.cookie.match(/(?:^|;\s*)_csrf=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+let csrfBootstrap: Promise<string> | null = null;
+
+/** /api/oauth2.1 非安全方法要求 double-submit CSRF，首次提交前先取引导端点铺 cookie */
+async function ensureCsrfToken(): Promise<string> {
+  const existing = readCsrfCookie();
+  if (existing) return existing;
+  if (!csrfBootstrap) {
+    csrfBootstrap = fetch('/api/oauth2.1/csrf', { credentials: 'include' })
+      .then(async res => {
+        if (!res.ok) return readCsrfCookie() || '';
+        const payload = (await res.json()) as { data?: { token?: string } };
+        return payload?.data?.token || readCsrfCookie() || '';
+      })
+      .catch(() => readCsrfCookie() || '')
+      .finally(() => {
+        csrfBootstrap = null;
+      });
+  }
+  return csrfBootstrap;
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(init.headers as Record<string, string> | undefined)
+  };
+  const method = (init.method || 'GET').toUpperCase();
+  if (path.split('?')[0].startsWith('/api/oauth2.1') && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const csrfToken = await ensureCsrfToken();
+    if (csrfToken) headers['x-csrf-token'] = csrfToken;
+  }
   const response = await fetch(path, {
     credentials: 'include',
     ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init.headers || {})
-    }
+    headers
   });
   let payload: ApiEnvelope<T> | null;
   try {

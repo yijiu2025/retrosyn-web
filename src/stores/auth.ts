@@ -5,19 +5,24 @@ const useAuthStore = defineStore('auth', {
   state: () => ({
     me: null as MeResult | null,
     loading: false,
-    checked: false
+    checked: false,
+    guest: false
   }),
   actions: {
     async refresh(): Promise<void> {
       this.loading = true;
       try {
         this.me = await getMe();
+        this.guest = false;
       } catch {
         this.me = null;
       } finally {
         this.checked = true;
         this.loading = false;
       }
+    },
+    enterGuest(): void {
+      this.guest = true;
     },
     async logout(): Promise<void> {
       try {
@@ -26,6 +31,7 @@ const useAuthStore = defineStore('auth', {
         // 会话已失效也清理本地状态
       }
       this.me = null;
+      this.guest = false;
     }
   }
 });

@@ -3,6 +3,8 @@ export interface Project {
   name: string;
   targetSmiles: string;
   targetName?: string;
+  /** targetName 是否为根据结构式自动生成（结构变更时同步重命名） */
+  nameAuto?: boolean;
   targetCas?: string;
   formula?: string;
   molecularWeight?: number;
@@ -34,6 +36,36 @@ export interface StoichRow {
   purity?: number;
   massMg?: number;
   unit?: 'mg' | 'g' | 'mL';
+  /** 物料角色：底物/试剂/溶剂/催化剂等 */
+  role?: string;
+  /** 溶液浓度（mol/L 或 %），配合浓度单位换算 */
+  concentration?: number;
+  concentrationUnit?: 'mol/L' | '%';
+  /** 备注（批次、供应商、注意事项） */
+  note?: string;
+}
+
+/** 常用物料库条目 */
+export interface Reagent {
+  id: string;
+  name: string;
+  /** name 是否为根据结构式自动生成（结构变更时同步重命名） */
+  nameAuto?: boolean;
+  smiles?: string;
+  cas?: string;
+  mw?: number;
+  density?: number;
+  purity?: number;
+  unit?: 'mg' | 'g' | 'mL';
+  role?: string;
+  note?: string;
+  /** 存放位置（选填，如「A 柜 3 层 2 格」） */
+  location?: string;
+  /** 存放位置照片（选填，压缩后的 data URL） */
+  locationPhoto?: string;
+  source?: 'manual' | 'builtin' | 'draw' | 'photo';
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface StepConditions {
@@ -119,4 +151,5 @@ export interface BackupSnapshot {
   experiments: Experiment[];
   notes: Note[];
   analyses: AnalysisRecord[];
+  reagents?: Reagent[];
 }

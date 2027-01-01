@@ -1,255 +1,184 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { Calculator, Camera, ShieldAlert } from '@lucide/vue';
-import StoichTable from '@/components/StoichTable.vue';
-import { checkRestricted, ocrImage, type RestrictedCheckResult } from '@/api/retrosyn';
-import type { StoichRow } from '@/local/types';
+import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { ChevronRight, Search } from '@lucide/vue';
+import { TOOLS, type ToolKey } from './toolList';
 
-const rows = ref<StoichRow[]>([
-  { id: 'base', name: '底物', mw: undefined, equiv: 1, purity: 100, unit: 'mg' }
-]);
-const baseMmol = ref(1);
+defineOptions({ name: 'ToolsHomeView' });
 
-const name = ref('');
-const smiles = ref('');
-const cas = ref('');
-const checking = ref(false);
-const checkError = ref('');
-const checkResult = ref<RestrictedCheckResult | null>(null);
+const router = useRouter();
+const keyword = ref('');
 
-const ocrInput = ref<HTMLInputElement | null>(null);
-const ocrBusy = ref(false);
-const ocrError = ref('');
-const ocrText = ref('');
+const filtered = computed(() => {
+  const q = keyword.value.trim().toLowerCase();
+  if (!q) return TOOLS;
+  return TOOLS.filter(item =>
+    [item.name, item.desc].some(value => value.toLowerCase().includes(q))
+  );
+});
 
-function copyOcr(): void {
-  void navigator.clipboard?.writeText(ocrText.value);
-}
-
-function pickOcrFile(): void {
-  ocrInput.value?.click();
-}
-
-async function onOcrFile(event: Event): Promise<void> {
-  ocrError.value = '';
-  ocrText.value = '';
-  const file = (event.target as HTMLInputElement).files?.[0];
-  if (!file) return;
-  ocrBusy.value = true;
-  try {
-    const result = await ocrImage(file);
-    if (!result.ok) throw new Error(result.error || 'OCR 识别失败');
-    ocrText.value = result.text || '';
-    if (!ocrText.value) ocrError.value = '未识别到文字';
-  } catch (err) {
-    ocrError.value = err instanceof Error ? err.message : '识别失败（需登录并连接服务器）';
-  } finally {
-    ocrBusy.value = false;
-    if (ocrInput.value) ocrInput.value.value = '';
-  }
-}
-
-async function runCheck(): Promise<void> {
-  checkError.value = '';
-  checkResult.value = null;
-  if (!name.value.trim() && !smiles.value.trim() && !cas.value.trim()) {
-    checkError.value = '请填写名称、SMILES 或 CAS 至少一项';
-    return;
-  }
-  checking.value = true;
-  try {
-    checkResult.value = await checkRestricted({
-      name: name.value,
-      smiles: smiles.value,
-      cas: cas.value
-    });
-  } catch (err) {
-    checkError.value = err instanceof Error ? err.message : '检查失败（需登录并连接服务器）';
-  } finally {
-    checking.value = false;
-  }
+function openTool(key: ToolKey): void {
+  void router.push({ name: 'toolDetail', params: { toolKey: key } });
 }
 </script>
 
 <template>
-  <section class="page">
-    <article class="glass-card stack">
-      <div class="row">
-        <Camera :size="18" />
-        <h2
-          class="tool-title"
-          style="margin: 0"
-        >
-          拍照 OCR 识别
-        </h2>
-      </div>
-      <p
-        class="caption"
-        style="margin: 0"
-      >
-        拍摄试剂瓶标签并识别文字，再复制到名称/CAS 搜索或项目目标。
-      </p>
-      <div class="row row--wrap">
-        <button
-          class="btn btn--primary"
-          type="button"
-          :disabled="ocrBusy"
-          @click="pickOcrFile"
-        >
-          {{ ocrBusy ? '识别中…' : '选择/拍摄图片' }}
-        </button>
-        <input
-          ref="ocrInput"
-          type="file"
-          accept="image/*"
-          capture="environment"
-          hidden
-          @change="onOcrFile"
-        >
-      </div>
-      <div
-        v-if="ocrError"
-        class="error-text"
-      >
-        {{ ocrError }}
-      </div>
-      <div
-        v-if="ocrText"
-        class="glass-card stack"
-        style="gap: 6px"
-      >
-        <div class="row row--between">
-          <strong>识别结果</strong>
-          <button
-            class="btn btn--sm"
-            type="button"
-            @click="copyOcr"
-          >
-            复制
-          </button>
-        </div>
-        <pre class="pre">{{ ocrText }}</pre>
-      </div>
-    </article>
-
-    <article class="glass-card stack">
-      <div class="row">
-        <Calculator :size="18" />
-        <h2
-          class="tool-title"
-          style="margin: 0"
-        >
-          投料计算器
-        </h2>
-      </div>
-      <p
-        class="caption"
-        style="margin: 0"
-      >
-        支持 MW、当量、纯度（如 NaH 60%）、密度与体积换算；数据不会上传。
-      </p>
-      <StoichTable
-        v-model="rows"
-        v-model:base-mmol="baseMmol"
+  <section class="page tools-page">
+    <div class="search-box tools-search">
+      <Search
+        :size="18"
+        class="muted"
       />
-    </article>
+      <input
+        v-model="keyword"
+        class="search-box__input"
+        placeholder="搜索工具"
+      >
+    </div>
 
-    <article class="glass-card stack">
-      <div class="row">
-        <ShieldAlert :size="18" />
-        <h2
-          class="tool-title"
-          style="margin: 0"
-        >
-          管制物质检查
-        </h2>
-      </div>
-      <p
-        class="caption"
-        style="margin: 0"
+    <div
+      v-if="filtered.length === 0"
+      class="empty"
+    >
+      没有匹配的工具
+    </div>
+
+    <div
+      v-else
+      class="tool-grid"
+    >
+      <button
+        v-for="tool in filtered"
+        :key="tool.key"
+        class="tool-tile"
+        type="button"
+        :data-tool="tool.key"
+        @click="openTool(tool.key)"
       >
-        检查物质是否属于毒品/管制化学品范围；毒品仅支持识别与安全/法规信息，禁止生成合成路线与条件。
-      </p>
-      <div class="row row--wrap">
-        <div
-          class="field"
-          style="flex: 1; min-width: 160px"
-        >
-          <label>名称</label>
-          <input
-            v-model="name"
-            class="input"
-            placeholder="中文/英文名"
-          >
-        </div>
-        <div
-          class="field"
-          style="flex: 1; min-width: 160px"
-        >
-          <label>CAS</label>
-          <input
-            v-model="cas"
-            class="input"
-            placeholder="537-46-2"
-          >
-        </div>
-      </div>
-      <div class="field">
-        <label>SMILES</label>
-        <input
-          v-model="smiles"
-          class="input mono"
-          placeholder="CNC(C)CC1=CC=CC=C1"
-        >
-      </div>
-      <div class="row">
-        <button
-          class="btn btn--primary"
-          type="button"
-          :disabled="checking"
-          @click="runCheck"
-        >
-          {{ checking ? '检查中…' : '开始检查' }}
-        </button>
-      </div>
-      <div
-        v-if="checkError"
-        class="error-text"
-      >
-        {{ checkError }}
-      </div>
-      <div
-        v-if="checkResult"
-        class="stack"
-        style="gap: 6px"
-      >
-        <div
-          v-if="checkResult.blocked"
-          class="error-text"
-        >
-          命中管制范围：{{ checkResult.matches.map(m => m.name).join('、') }}
-        </div>
-        <div
-          v-else
-          class="success-text"
-        >
-          未命中本地管制词表（仍请遵守当地法规）
-        </div>
-      </div>
-    </article>
+        <span class="tool-tile__icon">
+          <component
+            :is="tool.icon"
+            :size="22"
+            :stroke-width="1.7"
+          />
+        </span>
+        <span class="tool-tile__name">{{ tool.name }}</span>
+        <span class="tool-tile__meta">
+          {{ tool.desc }}
+        </span>
+        <ChevronRight
+          class="tool-tile__arrow"
+          :size="16"
+        />
+      </button>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.tool-title {
-  margin: 0;
-  font-size: var(--rs-font-title);
+.tools-page {
+  max-width: 1080px;
 }
 
-.pre {
-  margin: 0;
-  white-space: pre-wrap;
-  font-family: inherit;
-  font-size: var(--rs-font-body);
+.tools-search {
+  max-width: 520px;
+}
+
+.tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tool-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 132px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s ease;
+}
+
+.tool-tile:active {
+  transform: scale(0.985);
+}
+
+.tool-tile:hover {
+  border-color: var(--border-strong);
+}
+
+.tool-tile__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tool-tile__name {
+  padding-right: 16px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.tool-tile__meta {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.tool-tile__arrow {
+  position: absolute;
+  right: 10px;
+  bottom: 12px;
+  color: var(--text-tertiary);
+}
+
+@media (min-width: 768px) {
+  .tool-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .tool-tile {
+    min-height: 148px;
+    padding: 18px;
+  }
+
+  .tool-tile__name {
+    font-size: 15px;
+  }
+
+  .tool-tile__meta {
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .tool-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 </style>
